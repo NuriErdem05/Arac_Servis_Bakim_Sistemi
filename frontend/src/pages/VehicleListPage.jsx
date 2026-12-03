@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useVehicles } from '../hooks/useVehicles';
-import { filterVehicles } from '../utils/vehicle';
+import { filterVehicles, fuelLabel } from '../utils/vehicle';
+import GroupedList from '../components/GroupedList';
 import VehicleCard from '../components/VehicleCard';
 import AsyncState from '../components/AsyncState';
 import Icon from '../components/Icon';
@@ -29,7 +30,9 @@ export default function VehicleListPage({ scope = 'owner' }) {
           <h1 id="page-title" tabIndex={-1}>{service ? 'Servis araçları' : 'Araçlarım'}</h1>
           <p className="page-description">{service ? 'Servis genelindeki aktif araçları ve bakım geçmişlerini görüntüleyin.' : 'Kayıtlı araçlarınızı görüntüleyin ve bilgilerini güncelleyin.'}</p>
         </div>
-        <div className="button-row">{service ? <a className="button button-primary" href="#/service-records/new"><Icon name="plus" size={18} />Servis kaydı oluştur</a> : <a className="button button-primary" href="#/vehicles/new"><Icon name="plus" size={18} />Araç ekle</a>}</div>
+        <div className="button-row">
+          <a className="button button-primary" href={'#' + basePath + '/new'}><Icon name="plus" size={18} />Araç ekle</a>
+        </div>
       </div>
       {loading || error ? <AsyncState loading={loading} error={error} retry={retry} /> : <>
         <div className="collection-toolbar">
@@ -45,7 +48,7 @@ export default function VehicleListPage({ scope = 'owner' }) {
             </select>
           </div>
           <div className="filter-control">
-            <label htmlFor="sort-order">Araçları sırala</label>
+            <label htmlFor="sort-order">Grup içinde sırala</label>
             <select id="sort-order" value={sort} onChange={(event) => setSort(event.target.value)}>
               <option value="newest">Son eklenen</option>
               <option value="plate">Plaka: A–Z</option>
@@ -57,10 +60,12 @@ export default function VehicleListPage({ scope = 'owner' }) {
           <p className="result-count" aria-live="polite">{filtered.length} / {vehicles.length} araç gösteriliyor</p>
           {(search || brand) && filtered.length > 0 && <button type="button" className="text-button" onClick={clearFilters}>Filtreleri temizle</button>}
         </div>
-        {filtered.length ? <div className="records-panel">
-          <div className="records-heading" aria-hidden="true"><span>Plaka</span><span>Araç</span><span>Yıl / Yakıt</span><span>Kilometre</span><span>İşlemler</span></div>
-          <ul className="vehicle-records">{filtered.map((vehicle) => <li key={vehicle.id}><VehicleCard vehicle={vehicle} basePath={basePath} /></li>)}</ul>
-        </div> : <div className="empty-state">
+        {filtered.length ? <GroupedList
+          rows={filtered}
+          groupBy={(vehicle) => fuelLabel(vehicle.fuelType)}
+          className="vehicle-groups"
+          renderRow={(vehicle) => <VehicleCard vehicle={vehicle} basePath={basePath} />}
+        /> : <div className="empty-state">
           <h2>{vehicles.length ? 'Aradığınız araç bulunamadı' : 'Kayıtlı araç bulunmuyor'}</h2>
           <p>{vehicles.length ? 'Plakayı kontrol edin veya filtreleri temizleyin.' : service ? 'Servise kayıtlı aktif bir araç bulunmuyor.' : 'Araç ekle düğmesini kullanarak yeni bir kayıt oluşturabilirsiniz.'}</p>
           {vehicles.length ? <button className="button button-secondary" type="button" onClick={clearFilters}>Filtreleri temizle</button> : !service && <a className="button button-primary" href="#/vehicles/new">Araç ekle</a>}

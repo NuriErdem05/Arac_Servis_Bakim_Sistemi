@@ -1,13 +1,21 @@
-import { formatNumber, fuelLabel } from '../utils/vehicle';
+import { formatNumber } from '../utils/vehicle';
 
 export default function VehicleCard({ vehicle, basePath = '/vehicles' }) {
+  const detail = `#${basePath}/${vehicle.id}`;
+
   return (
-    <article className="vehicle-card">
-      <div className="record-plate"><span className="record-mobile-label">Plaka</span><a href={`#${basePath}/${vehicle.id}`}>{vehicle.plate}</a></div>
-      <div className="record-vehicle"><h2>{vehicle.brand} {vehicle.model}</h2><p>{vehicle.engineInfo || 'Motor bilgisi belirtilmedi'}</p></div>
-      <div className="record-meta"><span className="record-mobile-label">Yıl / Yakıt</span><span>{vehicle.modelYear ?? '—'}</span><span>{fuelLabel(vehicle.fuelType)}</span></div>
-      <div className="record-mileage"><span className="record-mobile-label">Kilometre</span><strong>{formatNumber(vehicle.currentMileage)}</strong><span> km</span></div>
-      <div className="card-actions"><a href={`#${basePath}/${vehicle.id}`} aria-label={`${vehicle.plate} detaylarını gör`}>Detay</a><a href={`#${basePath}/${vehicle.id}/edit`} aria-label={`${vehicle.plate} aracını düzenle`}>Düzenle</a></div>
-    </article>
+    <>
+      <a className="plate-text grouped-plate" href={detail}>{vehicle.plate}</a>
+      <div className="grouped-primary">
+        <strong>{vehicle.brand} {vehicle.model}</strong>
+        <small>{vehicle.engineInfo || 'Motor bilgisi belirtilmedi'}</small>
+      </div>
+      <span className="grouped-year"><span className="sr-only">Model yılı </span>{vehicle.modelYear ?? '—'}</span>
+      <span className="grouped-mileage">{formatNumber(vehicle.currentMileage)} km</span>
+      <div className="grouped-actions">
+        <a className="grouped-link" href={detail} aria-label={`${vehicle.plate} detaylarını gör`}>Detay</a>
+        <a className="grouped-link" href={detail + '/edit'} aria-label={`${vehicle.plate} aracını düzenle`}>Düzenle</a>
+      </div>
+    </>
   );
 }

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import AsyncState from '../components/AsyncState';
+import ConfirmDialog from '../components/ConfirmDialog';
 import Icon from '../components/Icon';
 import PageHeading from '../components/PageHeading';
 import TemporaryPasswordPanel from '../components/TemporaryPasswordPanel';
@@ -23,6 +24,7 @@ export default function AccountListPage() {
   const [requestError, setRequestError] = useState('');
   const [notice, setNotice] = useState('');
   const [pending, setPending] = useState(null);
+  const [confirmation, setConfirmation] = useState(null);
   const inFlight = useRef(false);
 
   async function runAction(action, account, operation) {
@@ -44,16 +46,20 @@ export default function AccountListPage() {
   }
 
   function renew(account) {
-    if (account.mustChangePassword
-      && !window.confirm(account.fullName + ' için yeni bir geçici şifre oluşturulsun mu? Önceki geçici şifre geçersiz olur.')) return;
     void runAction('renew', account, async () => {
       setTemporary(await renewTemporaryPassword(account.id));
     });
   }
 
+  function requestRenew(account) {
+    if (account.mustChangePassword) {
+      setConfirmation({ action: 'renew', account });
+    } else {
+      renew(account);
+    }
+  }
+
   function remove(account) {
-    const question = `${account.fullName} (${account.email}) hesabı silinsin mi? Hesabın oturumu kapanır. Araç, randevu ve bakım kayıtları saklanır.`;
-    if (!window.confirm(question)) return;
     void runAction('delete', account, async () => {
       await deleteAccount(account.id);
       setNotice(account.fullName + ' hesabı silindi.');
@@ -65,6 +71,7 @@ export default function AccountListPage() {
   }
 
   const actionsDisabled = pending !== null || Boolean(temporary);
+  const isDeletion = confirmation?.action === 'delete';
 
   return (
     <section className="page-content">
@@ -80,11 +87,11 @@ export default function AccountListPage() {
             <div className="table-scroll" tabIndex={0} aria-label="Hesap listesi">
               <table className="data-table account-table">
                 <caption className="sr-only">Hesap listesi</caption>
-                <thead><tr><th scope="col">No</th><th scope="col">Ad soyad</th><th scope="col">E-posta</th><th scope="col">Rol</th><th scope="col">Durum</th><th scope="col">İşlem</th></tr></thead>
+                <thead><tr><th scope="col">Hesap no</th><th scope="col">Ad soyad</th><th scope="col">E-posta</th><th scope="col">Rol</th><th scope="col">Durum</th><th scope="col">İşlem</th></tr></thead>
                 <tbody>
                   {data.map((account) => (
                     <tr key={account.id}>
-                      <td>{account.id}</td>
+                      <td>{account.accountNumber || '—'}</td>
                       <td>{account.fullName}</td>
                       <td>{account.email}</td>
                       <td>{account.role === 'USER' ? 'Müşteri' : ROLE_LABELS[account.role]}</td>
@@ -93,13 +100,13 @@ export default function AccountListPage() {
                         {account.role === 'ADMIN' ? <span className="account-no-action" aria-label="İşlem yok">—</span> : (
                           <div className="button-row account-actions">
                             {canSetTemporaryPassword(account) && (
-                              <button className="button button-secondary" type="button" onClick={() => renew(account)} disabled={actionsDisabled}>
+                              <button className="button button-secondary" type="button" onClick={() => requestRenew(account)} disabled={actionsDisabled}>
                                 {isPending('renew', account.id) ? 'Oluşturuluyor…' : account.mustChangePassword ? 'Geçici şifreyi yenile' : 'Geçici şifre oluştur'}
                               </button>
                             )}
-                            <button className="button account-delete-button" type="button" onClick={() => remove(account)} disabled={actionsDisabled}
+                            <button className="button account-delete-button" type="button" onClick={() => setConfirmation({ action: 'delete', account })} disabled={actionsDisabled}
                               aria-label={account.fullName + ' hesabını sil'}>
-                              {isPending('delete', account.id) ? 'Siliniyor…' : 'Sil'}
+                              {isPending('delete', account.id) ? 'Siliniyor…' : 'Hesabı sil'}
                             </button>
                           </div>
                         )}
@@ -111,6 +118,23 @@ export default function AccountListPage() {
             </div>
           </div>
         ) : <div className="empty-state"><h2>Hesap bulunmuyor</h2></div>
+      )}
+      {confirmation && (
+        <ConfirmDialog
+          title={isDeletion ? 'Hesap silinsin mi?' : 'Geçici şifre yenilensin mi?'}
+          subject={`${confirmation.account.fullName} · ${confirmation.account.email}`}
+          description={isDeletion
+            ? 'Hesabın oturumu kapanacak. Araç, randevu ve bakım kayıtları saklanacak.'
+            : 'Yeni bir geçici şifre oluşturulacak ve önceki şifre geçersiz olacak.'}
+          confirmLabel={isDeletion ? 'Hesabı sil' : 'Şifreyi yenile'}
+          destructive={isDeletion}
+          onCancel={() => setConfirmation(null)}
+          onConfirm={() => {
+            setConfirmation(null);
+            if (isDeletion) remove(confirmation.account);
+            else renew(confirmation.account);
+          }}
+        />
       )}
     </section>
   );

@@ -5,7 +5,6 @@ import com.nurierdem.vehicle_service.dto.MaintenancePlanResponse.Schedule;
 import com.nurierdem.vehicle_service.dto.MaintenancePlanResponse.Status;
 import com.nurierdem.vehicle_service.dto.VehicleResponse;
 import com.nurierdem.vehicle_service.entity.ServiceRecord;
-import com.nurierdem.vehicle_service.enums.ServiceType;
 import com.nurierdem.vehicle_service.repository.ServiceRecordRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -52,8 +51,7 @@ public class MaintenancePlanService {
     private MaintenancePlanResponse getPlan(VehicleResponse vehicle) {
         LocalDate today = LocalDate.now();
         Schedule schedule = recordRepository
-                .findFirstByVehicle_IdAndServiceTypeOrderByServiceDateDescMileageDescIdDesc(
-                        vehicle.id(), ServiceType.MAINTENANCE)
+                .findLatestPeriodicMaintenance(vehicle.id())
                 .map(record -> calculate(record, vehicle.currentMileage(), today))
                 .orElse(null);
         return new MaintenancePlanResponse(

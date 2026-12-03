@@ -5,6 +5,8 @@ import com.nurierdem.vehicle_service.enums.UserRole;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 
 @Getter
 @Setter
@@ -14,6 +16,10 @@ public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Generated(event = {EventType.INSERT, EventType.UPDATE})
+    @Column(name = "account_number", unique = true, length = 24, insertable = false, updatable = false)
+    private String accountNumber;
 
     @Column(name = "full_name", nullable = false, length =150)
     private String fullName;

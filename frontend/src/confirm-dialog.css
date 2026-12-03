@@ -1,0 +1,38 @@
+.confirm-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(450px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: clamp(17px, 5vw, 26px);
+  border: 1px solid #d9dde3;
+  border-radius: 13px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 24px 68px #11172438;
+}
+.confirm-dialog::backdrop { background: #151b26a6; }
+.confirm-dialog-heading { display: flex; align-items: center; gap: 12px; }
+.confirm-dialog-heading h2 { margin: 0; font-size: 20px; line-height: 1.25; }
+.confirm-dialog-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  height: 40px;
+  border-radius: 9px;
+  background: #ecf0f5;
+  color: #36475b;
+}
+.confirm-dialog-copy {
+  margin: 16px 0 22px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #505660;
+  overflow-wrap: anywhere;
+}
+.confirm-dialog-copy p { margin: 0; }
+.confirm-dialog-copy .confirm-dialog-subject { margin-bottom: 5px; color: var(--ink); font-weight: 600; }
+.confirm-dialog-actions { justify-content: flex-end; }
+.confirm-dialog-danger .confirm-dialog-icon { background: #f7eaea; color: #8f252b; }
+.confirm-dialog-danger .confirm-dialog-submit { border-color: #8f252b; background: #8f252b; }
+.confirm-dialog-danger .confirm-dialog-submit:hover { border-color: #741c23; background: #741c23; }

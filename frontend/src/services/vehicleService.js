@@ -31,10 +31,16 @@ export async function getVehicle(id, signal) {
   return data;
 }
 
-export function createVehicle(vehicle) {
+export async function getVehicleOwners(signal) {
+  const data = await apiRequest('/vehicles/owners', { signal });
+  if (!Array.isArray(data)) throw new Error('Araç sahipleri alınamadı.');
+  return data;
+}
+
+export function createVehicle(vehicle, ownerId = getOwnerId()) {
   return apiRequest('/vehicles', {
     method: 'POST',
-    body: { ...vehicle, ownerId: getOwnerId() },
+    body: { ...vehicle, ownerId },
   });
 }
 

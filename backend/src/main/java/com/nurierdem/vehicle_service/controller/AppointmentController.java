@@ -3,8 +3,10 @@ package com.nurierdem.vehicle_service.controller;
 import com.nurierdem.vehicle_service.dto.*;
 import com.nurierdem.vehicle_service.enums.AppointmentStatus;
 import com.nurierdem.vehicle_service.security.AccountAccess;
+import com.nurierdem.vehicle_service.service.AppointmentCalendar.Staff;
 import com.nurierdem.vehicle_service.service.AppointmentService;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -74,6 +76,12 @@ public class AppointmentController {
     @GetMapping("/service/{id}")
     public AppointmentResponse getServiceAppointment(@PathVariable("id") Long id) {
         return appointmentService.getServiceAppointment(id);
+    }
+
+    @GetMapping("/service/{id}/assignable-staff")
+    public ResponseEntity<List<Staff>> getAssignableStaff(@PathVariable("id") Long id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(appointmentService.getAssignableStaff(id));
     }
 
     @GetMapping("/{id}")

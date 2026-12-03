@@ -3,10 +3,13 @@ package com.nurierdem.vehicle_service;
 import com.nurierdem.vehicle_service.entity.User;
 import com.nurierdem.vehicle_service.enums.UserRole;
 import com.nurierdem.vehicle_service.repository.AppointmentRepository;
+import com.nurierdem.vehicle_service.repository.AppointmentSlotRepository;
+import com.nurierdem.vehicle_service.dto.AuthResponse.UserInfo;
 import com.nurierdem.vehicle_service.repository.ServiceRecordRepository;
 import com.nurierdem.vehicle_service.repository.UserRepository;
 import com.nurierdem.vehicle_service.repository.VehicleRepository;
 import com.nurierdem.vehicle_service.service.JwtService;
+import com.nurierdem.vehicle_service.service.AppointmentCalendar;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -43,8 +47,11 @@ class AccountLifecycleIntegrationTest {
     @Autowired WebApplicationContext context;
     @Autowired @Qualifier("springSecurityFilterChain") Filter springSecurity;
     @Autowired UserRepository users;
+    @Autowired JdbcTemplate database;
     @Autowired VehicleRepository vehicles;
     @Autowired AppointmentRepository appointments;
+    @Autowired AppointmentSlotRepository slots;
+    @Autowired AppointmentCalendar calendar;
     @Autowired ServiceRecordRepository serviceRecords;
     @Autowired PasswordEncoder encoder;
     @Autowired JwtService tokens;
@@ -55,6 +62,7 @@ class AccountLifecycleIntegrationTest {
     void setup() {
         serviceRecords.deleteAll();
         appointments.deleteAll();
+        slots.deleteAll();
         vehicles.deleteAll();
         users.deleteAll();
         admin = new User();
@@ -116,9 +124,12 @@ class AccountLifecycleIntegrationTest {
         api.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, pendingToken))
                 .andExpect(status().isUnauthorized());
         String currentPendingToken = bearer(login("staff@example.test", renewed.get("temporaryPassword").asString()));
+        api.perform(post("/api/auth/change-password").header(HttpHeaders.AUTHORIZATION, currentPendingToken)
+                .contentType(APPLICATION_JSON).content("{\"password\":\"Yedi123\"}"))
+                .andExpect(status().isBadRequest());
         JsonNode activated = body(api.perform(post("/api/auth/change-password")
                 .header(HttpHeaders.AUTHORIZATION, currentPendingToken).contentType(APPLICATION_JSON)
-                .content("{\"password\":\"Yeni-Personel-Sifre-79!\"}"))
+                .content("{\"password\":\"Sekiz12!\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.user.mustChangePassword").value(false)).andReturn());
 
         api.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, currentPendingToken))
@@ -166,6 +177,8 @@ class AccountLifecycleIntegrationTest {
                         """.formatted(owner.getId())))
                 .andExpect(status().isCreated()).andReturn()).get("id").asLong();
         LocalDateTime appointmentTime = LocalDate.now().plusDays(2).atTime(10, 0);
+        calendar.publish(UserInfo.from(admin), staff.getId(), new AppointmentCalendar.Period(
+                appointmentTime.toLocalDate(), appointmentTime.toLocalTime(), appointmentTime.plusMinutes(30).toLocalTime()));
         long appointmentId = body(api.perform(post("/api/appointments")
                 .header(HttpHeaders.AUTHORIZATION, ownerToken).contentType(APPLICATION_JSON)
                 .content("""
@@ -213,6 +226,217 @@ class AccountLifecycleIntegrationTest {
         api.perform(get("/api/appointments/service/{id}", appointmentId)
                 .header(HttpHeaders.AUTHORIZATION, adminToken)).andExpect(status().isOk());
         assertThat(users.findById(owner.getId()).orElseThrow().isArchived()).isTrue();
+    }
+
+    @Test
+    void profilesRequireCurrentPasswordAndAllRolesCanChangeItToEightCharacters() throws Exception {
+        User customer = saveAccount("profile-customer@example.test", UserRole.USER);
+        User staff = saveAccount("profile-staff@example.test", UserRole.STAFF);
+        for (User account : new User[]{admin, staff, customer}) {
+            String token = bearer(tokens.createAccessToken(account));
+            api.perform(post("/api/auth/profile/password").header(HttpHeaders.AUTHORIZATION, token)
+                    .contentType(APPLICATION_JSON).content(passwordChange(PASSWORD, "Yedi123")))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.newPassword").exists());
+            api.perform(post("/api/auth/profile/password").header(HttpHeaders.AUTHORIZATION, token)
+                    .contentType(APPLICATION_JSON).content(passwordChange("Yanlış", "Sekiz12!")))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Mevcut şifre hatalı."));
+            String newToken = body(api.perform(post("/api/auth/profile/password")
+                    .header(HttpHeaders.AUTHORIZATION, token).contentType(APPLICATION_JSON)
+                    .content(passwordChange(PASSWORD, "Sekiz12!")))
+                    .andExpect(status().isOk()).andReturn()).get("accessToken").asString();
+            api.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, token))
+                    .andExpect(status().isUnauthorized());
+            api.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, bearer(newToken)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.role").value(account.getRole().name()));
+            login(account.getEmail(), "Sekiz12!");
+        }
+    }
+
+    @Test
+    void eightCharacterRegistrationAndCustomerSelfClosureAreScopedToTheSignedInAccount() throws Exception {
+        String email = "self-close@example.test";
+        api.perform(post("/api/auth/register").contentType(APPLICATION_JSON)
+                .content("{\"fullName\":\"Test\",\"email\":\"" + email + "\",\"password\":\"Yedi123\"}"))
+                .andExpect(status().isBadRequest());
+        api.perform(post("/api/auth/register").contentType(APPLICATION_JSON)
+                .content("{\"fullName\":\"Test\",\"email\":\"" + email + "\",\"password\":\"Sekiz12!\"}"))
+                .andExpect(status().isCreated());
+        User customer = users.findByEmail(email).orElseThrow();
+        User staff = saveAccount("staff-protected@example.test", UserRole.STAFF);
+        String customerToken = bearer(login(email, "Sekiz12!"));
+
+        api.perform(post("/api/auth/close-account").header(HttpHeaders.AUTHORIZATION, customerToken)
+                .contentType(APPLICATION_JSON).content("{\"currentPassword\":\"Yanlış\"}"))
+                .andExpect(status().isBadRequest());
+        assertThat(users.findById(customer.getId()).orElseThrow().isArchived()).isFalse();
+        for (User protectedAccount : new User[]{admin, staff}) {
+            api.perform(post("/api/auth/close-account")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(tokens.createAccessToken(protectedAccount)))
+                    .contentType(APPLICATION_JSON).content("{\"currentPassword\":\"" + PASSWORD + "\"}"))
+                    .andExpect(status().isForbidden());
+        }
+
+        api.perform(post("/api/auth/close-account").header(HttpHeaders.AUTHORIZATION, customerToken)
+                .contentType(APPLICATION_JSON).content("{\"currentPassword\":\"Sekiz12!\",\"id\":" + staff.getId() + "}"))
+                .andExpect(status().isNoContent());
+        assertThat(users.findById(customer.getId()).orElseThrow().isArchived()).isTrue();
+        assertThat(users.findById(staff.getId()).orElseThrow().isArchived()).isFalse();
+        api.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, customerToken))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void calendarShowsTimesAndAssignsStaffOnlyOnApproval() throws Exception {
+        User owner = saveAccount("calendar-owner@example.test", UserRole.USER);
+        User staff = saveAccount("calendar-staff@example.test", UserRole.STAFF);
+        User colleague = saveAccount("calendar-other@example.test", UserRole.STAFF);
+        String adminToken = bearer(tokens.createAccessToken(admin));
+        String ownerToken = bearer(tokens.createAccessToken(owner));
+        String staffToken = bearer(tokens.createAccessToken(staff));
+        String colleagueToken = bearer(tokens.createAccessToken(colleague));
+        String day = LocalDate.now().plusDays(2).toString();
+        String period = """
+                {"day":"%s","start":"10:00","end":"11:00"}
+                """.formatted(day);
+        String staffPath = "/api/appointment-calendar/staff/{id}/slots";
+        String available = "/api/appointment-calendar/available";
+        String assignable = "/api/appointments/service/{id}/assignable-staff";
+        String appointmentStatus = "/api/appointments/{id}/status";
+
+        api.perform(get(available).header(HttpHeaders.AUTHORIZATION, ownerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        api.perform(get("/api/appointment-calendar/staff").header(HttpHeaders.AUTHORIZATION, staffToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(staff.getId()));
+        api.perform(post(staffPath, staff.getId()).header(HttpHeaders.AUTHORIZATION, ownerToken)
+                .contentType(APPLICATION_JSON).content(period)).andExpect(status().isForbidden());
+        api.perform(post(staffPath, colleague.getId()).header(HttpHeaders.AUTHORIZATION, staffToken)
+                .contentType(APPLICATION_JSON).content(period)).andExpect(status().isForbidden());
+        api.perform(post(staffPath, staff.getId()).header(HttpHeaders.AUTHORIZATION, staffToken)
+                .contentType(APPLICATION_JSON).content(period.replace("10:00", "03:00")))
+                .andExpect(status().isBadRequest());
+        api.perform(post(staffPath, staff.getId()).header(HttpHeaders.AUTHORIZATION, staffToken)
+                .contentType(APPLICATION_JSON).content(period)).andExpect(status().isCreated());
+        api.perform(post(staffPath, staff.getId()).header(HttpHeaders.AUTHORIZATION, adminToken)
+                .contentType(APPLICATION_JSON).content(period)).andExpect(status().isConflict());
+        api.perform(post(staffPath, colleague.getId()).header(HttpHeaders.AUTHORIZATION, adminToken)
+                .contentType(APPLICATION_JSON).content(period)).andExpect(status().isCreated());
+
+        api.perform(get(available).header(HttpHeaders.AUTHORIZATION, ownerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].start").value(day + "T10:00:00"))
+                .andExpect(jsonPath("$[0].id").doesNotExist())
+                .andExpect(jsonPath("$[0].staffId").doesNotExist())
+                .andExpect(jsonPath("$[0].staffName").doesNotExist());
+        long slotId = body(api.perform(get(staffPath, staff.getId()).header(HttpHeaders.AUTHORIZATION, staffToken))
+                .andExpect(status().isOk()).andReturn()).get(0).get("id").asLong();
+        long colleagueSlot = body(api.perform(get(staffPath, colleague.getId()).header(HttpHeaders.AUTHORIZATION, adminToken))
+                .andExpect(status().isOk()).andReturn()).get(0).get("id").asLong();
+        String vehicle = """
+                {"ownerId":%d,"plate":"%s","brand":"Renault","model":"Clio",
+                 "modelYear":2022,"fuelType":"GASOLINE","currentMileage":45000}
+                """;
+        long vehicleId = body(api.perform(post("/api/vehicles").header(HttpHeaders.AUTHORIZATION, ownerToken)
+                        .contentType(APPLICATION_JSON).content(vehicle.formatted(owner.getId(), "58CAL123")))
+                .andExpect(status().isCreated()).andReturn()).get("id").asLong();
+        long secondVehicleId = body(api.perform(post("/api/vehicles").header(HttpHeaders.AUTHORIZATION, ownerToken)
+                        .contentType(APPLICATION_JSON).content(vehicle.formatted(owner.getId(), "58CAL124")))
+                .andExpect(status().isCreated()).andReturn()).get("id").asLong();
+        String booking = """
+                {"ownerId":%d,"vehicleId":%d,"appointmentDateTime":"%s","requestDescription":"Bakım"}
+                """;
+        String start = day + "T10:00:00";
+        long id = body(api.perform(post("/api/appointments").header(HttpHeaders.AUTHORIZATION, ownerToken)
+                        .contentType(APPLICATION_JSON).content(booking.formatted(owner.getId(), vehicleId, start)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.assignedStaffId").doesNotExist())
+                .andExpect(jsonPath("$.assignedStaffName").doesNotExist())
+                .andExpect(jsonPath("$.slotId").value(slotId))
+                .andExpect(jsonPath("$.status").value("PENDING")).andReturn()).get("id").asLong();
+        api.perform(post("/api/appointments").header(HttpHeaders.AUTHORIZATION, ownerToken)
+                .contentType(APPLICATION_JSON).content(booking.formatted(owner.getId(), vehicleId, start)))
+                .andExpect(status().isConflict());
+        api.perform(get(available).header(HttpHeaders.AUTHORIZATION, ownerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        api.perform(delete(staffPath + "/{slotId}", staff.getId(), slotId)
+                        .header(HttpHeaders.AUTHORIZATION, staffToken)).andExpect(status().isConflict());
+        long secondId = body(api.perform(post("/api/appointments").header(HttpHeaders.AUTHORIZATION, ownerToken)
+                        .contentType(APPLICATION_JSON).content(booking.formatted(owner.getId(), secondVehicleId, start)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.slotId").value(colleagueSlot))
+                .andReturn()).get("id").asLong();
+        api.perform(get(available).header(HttpHeaders.AUTHORIZATION, ownerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].start").value(day + "T10:30:00"));
+        api.perform(get("/api/appointments/assigned").header(HttpHeaders.AUTHORIZATION, colleagueToken)
+                        .param("staffId", colleague.getId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        api.perform(get(assignable, id).header(HttpHeaders.AUTHORIZATION, ownerToken))
+                .andExpect(status().isForbidden());
+        api.perform(get(assignable, id).header(HttpHeaders.AUTHORIZATION, adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        api.perform(put(appointmentStatus, id).header(HttpHeaders.AUTHORIZATION, adminToken)
+                        .contentType(APPLICATION_JSON).content("{\"status\":\"CONFIRMED\"}"))
+                .andExpect(status().isConflict());
+        api.perform(put(appointmentStatus, id).header(HttpHeaders.AUTHORIZATION, adminToken)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"status\":\"CONFIRMED\",\"staffId\":" + colleague.getId() + "}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.slotId").value(colleagueSlot))
+                .andExpect(jsonPath("$.assignedStaffId").value(colleague.getId()));
+        api.perform(get("/api/appointments/{id}", id).header(HttpHeaders.AUTHORIZATION, ownerToken)
+                        .param("ownerId", owner.getId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.assignedStaffName").value(colleague.getFullName()));
+        api.perform(get("/api/appointments/assigned").header(HttpHeaders.AUTHORIZATION, colleagueToken)
+                        .param("staffId", colleague.getId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(id));
+        api.perform(get(assignable, secondId).header(HttpHeaders.AUTHORIZATION, adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(staff.getId()));
+        api.perform(put(appointmentStatus, secondId).header(HttpHeaders.AUTHORIZATION, adminToken)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"status\":\"CONFIRMED\",\"staffId\":" + colleague.getId() + "}"))
+                .andExpect(status().isConflict());
+        api.perform(put(appointmentStatus, secondId).header(HttpHeaders.AUTHORIZATION, adminToken)
+                        .contentType(APPLICATION_JSON).content("{\"status\":\"CANCELLED\"}"))
+                .andExpect(status().isOk());
+        api.perform(get(available).header(HttpHeaders.AUTHORIZATION, ownerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        api.perform(delete(staffPath + "/{slotId}", staff.getId(), slotId)
+                        .header(HttpHeaders.AUTHORIZATION, staffToken)).andExpect(status().isNoContent());
+        api.perform(get(available).header(HttpHeaders.AUTHORIZATION, ownerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void accountNumbersKeepTheirRolePrefixBeyondFourDigits() throws Exception {
+        User staff = saveAccount("number-staff@example.test", UserRole.STAFF);
+        assertThat(admin.getAccountNumber()).matches("1[0-9]{3,}");
+        assertThat(staff.getAccountNumber()).matches("2[0-9]{3,}");
+        database.queryForObject("SELECT setval('customer_account_number_seq', 998)", Long.class);
+
+        api.perform(post("/api/auth/register").contentType(APPLICATION_JSON).content("""
+                {"fullName":"Numara Testi","email":"number-first@example.test","password":"Deneme-Parola-78!"}
+                """)).andExpect(status().isCreated()).andExpect(jsonPath("$.accountNumber").value("3999"));
+        api.perform(post("/api/auth/register").contentType(APPLICATION_JSON).content("""
+                {"fullName":"Sınır Testi","email":"number-next@example.test","password":"Deneme-Parola-78!"}
+                """)).andExpect(status().isCreated()).andExpect(jsonPath("$.accountNumber").value("31000"));
+
+        User previous = users.findByEmail("number-first@example.test").orElseThrow();
+        String adminToken = bearer(tokens.createAccessToken(admin));
+        api.perform(delete("/api/users/{id}", previous.getId()).header(HttpHeaders.AUTHORIZATION, adminToken))
+                .andExpect(status().isNoContent());
+        User next = saveAccount("number-third@example.test", UserRole.USER);
+        assertThat(next.getAccountNumber()).isEqualTo("31001");
+        assertThat(users.findById(previous.getId()).orElseThrow().getAccountNumber()).isEqualTo("3999");
+
+        String customerToken = bearer(login("number-next@example.test", PASSWORD));
+        api.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, customerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.accountNumber").value("31000"));
+    }
+
+    private String passwordChange(String currentPassword, String newPassword) {
+        return json.createObjectNode().put("currentPassword", currentPassword).put("newPassword", newPassword).toString();
     }
 
     private User saveAccount(String email, UserRole role) {

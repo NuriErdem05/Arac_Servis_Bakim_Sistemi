@@ -2,11 +2,13 @@ package com.nurierdem.vehicle_service.service;
 
 import com.nurierdem.vehicle_service.dto.*;
 import com.nurierdem.vehicle_service.entity.Appointment;
+import com.nurierdem.vehicle_service.entity.AppointmentSlot;
 import com.nurierdem.vehicle_service.entity.User;
 import com.nurierdem.vehicle_service.entity.Vehicle;
 import com.nurierdem.vehicle_service.enums.UserRole;
 import com.nurierdem.vehicle_service.enums.AppointmentStatus;
 import com.nurierdem.vehicle_service.repository.*;
+import com.nurierdem.vehicle_service.service.AppointmentCalendar.Staff;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class AppointmentService {
@@ -24,17 +27,20 @@ public class AppointmentService {
             );
 
     private final AppointmentRepository appointmentRepository;
+    private final AppointmentSlotRepository slots;
     private final VehicleRepository vehicleRepository;
     private final UserRepository userRepository;
     private final ServiceRecordRepository serviceRecordRepository;
 
     public AppointmentService(
             AppointmentRepository appointmentRepository,
+            AppointmentSlotRepository slots,
             VehicleRepository vehicleRepository,
             UserRepository userRepository,
             ServiceRecordRepository serviceRecordRepository
     ) {
         this.appointmentRepository = appointmentRepository;
+        this.slots = slots;
         this.vehicleRepository = vehicleRepository;
         this.userRepository = userRepository;
         this.serviceRecordRepository = serviceRecordRepository;
@@ -59,25 +65,15 @@ public class AppointmentService {
 
         appointmentRepository.lockSchedule();
 
-        LocalDateTime dateTime = request.appointmentDateTime();
-        validateAppointmentTime(dateTime);
-
-        boolean occupied =
-                appointmentRepository.existsByAppointmentDateTimeAndStatusIn(
-                        dateTime,
-                        ACTIVE_STATUSES
-                );
-
-        if (occupied) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Bu tarih ve saat için aktif randevu bulunuyor."
-            );
+        AppointmentSlot slot = chooseSlot(request);
+        if (slots.vehicleBusy(vehicle.getId(), slot.getStartsAt(), slot.getEndsAt())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Aracın bu saatlerde başka bir randevusu var.");
         }
 
         Appointment appointment = new Appointment();
         appointment.setVehicle(vehicle);
-        appointment.setAppointmentDateTime(dateTime);
+        appointment.setSlot(slot);
+        appointment.setAppointmentDateTime(slot.getStartsAt());
         appointment.setRequestDescription(
                 request.requestDescription().trim()
         );
@@ -131,6 +127,7 @@ public class AppointmentService {
                 );
 
         return appointments.stream()
+                .filter(appointment -> appointment.getStatus() != AppointmentStatus.PENDING)
                 .map(this::toResponse)
                 .toList();
     }
@@ -155,6 +152,29 @@ public class AppointmentService {
     @Transactional(readOnly = true)
     public AppointmentResponse getServiceAppointment(Long id) {
         return toResponse(findAppointment(id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Staff> getAssignableStaff(Long id) {
+        Appointment appointment = findAppointment(id);
+        if (!ACTIVE_STATUSES.contains(appointment.getStatus())) {
+            return List.of();
+        }
+
+        LocalDateTime start = appointment.getAppointmentDateTime();
+        if (appointment.getSlot() == null) {
+            return userRepository.findAllByRoleAndArchivedFalseOrderByFullNameAscIdAsc(UserRole.STAFF)
+                    .stream()
+                    .filter(user -> !slots.staffBusy(user.getId(), id, start, start.plusMinutes(AppointmentCalendar.SLOT_MINUTES)))
+                    .map(Staff::from)
+                    .toList();
+        }
+
+        return slots.findAllByPublishedTrueAndStartsAtOrderByIdAsc(start).stream()
+                .filter(slot -> isActiveStaff(slot.getStaff()))
+                .filter(slot -> canUseSlot(appointment, slot))
+                .map(slot -> Staff.from(slot.getStaff()))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -192,15 +212,51 @@ public class AppointmentService {
             );
         }
 
-        User staff = findUser(request.staffId());
-        if (staff.getRole() != UserRole.STAFF || staff.isArchived()) {
+        assignStaffTo(appointment, request.staffId());
+        return toResponse(appointmentRepository.saveAndFlush(appointment));
+    }
+
+    private void assignStaffTo(Appointment appointment, Long staffId) {
+        requirePositiveId(staffId);
+        User staff = userRepository.findAccountForUpdate(staffId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Kullanıcı bulunamadı."));
+        if (!isActiveStaff(staff)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "İşlem için aktif bir personel hesabı seçin.");
         }
-        appointment.setAssignedStaff(staff);
 
-        return toResponse(
-                appointmentRepository.saveAndFlush(appointment)
-        );
+        LocalDateTime start = appointment.getAppointmentDateTime();
+        AppointmentSlot heldSlot = appointment.getSlot();
+        if (heldSlot == null) {
+            if (slots.staffBusy(staffId, appointment.getId(), start, start.plusMinutes(AppointmentCalendar.SLOT_MINUTES))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Personelin bu saatte başka bir randevusu var.");
+            }
+        } else if (!staffId.equals(heldSlot.getStaff().getId())) {
+            AppointmentSlot replacement = slots.findByStaff_IdAndPublishedTrueAndStartsAt(staffId, start)
+                    .filter(slot -> canUseSlot(appointment, slot))
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.CONFLICT, "Yeni personelin takviminde aynı saatte boş randevu yok."));
+            if (slots.occupied(replacement.getId())) {
+                pendingHold(replacement).orElseThrow().setSlot(heldSlot);
+            }
+            appointment.setSlot(replacement);
+        }
+        appointment.setAssignedStaff(staff);
+    }
+
+    private boolean canUseSlot(Appointment appointment, AppointmentSlot slot) {
+        AppointmentSlot heldSlot = appointment.getSlot();
+        if (heldSlot.getId().equals(slot.getId()) || !slots.occupied(slot.getId())) {
+            return true;
+        }
+
+        return appointment.getStatus() == AppointmentStatus.PENDING
+                && heldSlot.isPublished() && isActiveStaff(heldSlot.getStaff())
+                && pendingHold(slot).isPresent();
+    }
+
+    private Optional<Appointment> pendingHold(AppointmentSlot slot) {
+        return appointmentRepository.findBySlot_IdAndStatusAndAssignedStaffIsNull(
+                slot.getId(), AppointmentStatus.PENDING);
     }
 
     @Transactional
@@ -221,6 +277,11 @@ public class AppointmentService {
         }
 
         if (appointment.getStatus() == nextStatus) {
+            if (request.staffId() != null && nextStatus == AppointmentStatus.CONFIRMED
+                    && (appointment.getAssignedStaff() == null
+                    || !request.staffId().equals(appointment.getAssignedStaff().getId()))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Randevu onaylanmış. Personel atamasını yenileyin.");
+            }
             return toResponse(appointment);
         }
 
@@ -243,12 +304,15 @@ public class AppointmentService {
             );
         }
 
-        if (nextStatus == AppointmentStatus.CONFIRMED
-                && appointment.getAssignedStaff() == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Onaylamadan önce personel atayın."
-            );
+        if (nextStatus == AppointmentStatus.CONFIRMED) {
+            Long staffId = request.staffId();
+            if (staffId == null && appointment.getAssignedStaff() != null) {
+                staffId = appointment.getAssignedStaff().getId();
+            }
+            if (staffId == null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Onaylamadan önce personel atayın.");
+            }
+            assignStaffTo(appointment, staffId);
         }
 
         if (nextStatus == AppointmentStatus.COMPLETED
@@ -295,6 +359,34 @@ public class AppointmentService {
         }
     }
 
+    private AppointmentSlot chooseSlot(CreateAppointmentRequest request) {
+        List<AppointmentSlot> candidates;
+        LocalDateTime start = request.appointmentDateTime();
+        if (request.slotId() != null) {
+            AppointmentSlot slot = slots.findById(request.slotId()).filter(AppointmentSlot::isPublished)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Seçilen saat artık açık değil."));
+            if (start != null && !start.equals(slot.getStartsAt())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tarih ve seçilen saat uyuşmuyor.");
+            }
+            candidates = List.of(slot);
+        } else {
+            validateAppointmentTime(start);
+            candidates = slots.findAllByPublishedTrueAndStartsAtOrderByIdAsc(start);
+        }
+
+        return candidates.stream()
+                .filter(slot -> slot.getStartsAt().isAfter(LocalDateTime.now()) && !slots.occupied(slot.getId()))
+                .filter(slot -> userRepository.findAccountForUpdate(slot.getStaff().getId())
+                        .filter(this::isActiveStaff).isPresent())
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Seçilen saat artık müsait değil. Başka bir saat seçin."));
+    }
+
+    private boolean isActiveStaff(User user) {
+        return user.getRole() == UserRole.STAFF && !user.isArchived();
+    }
+
     private void validateAppointmentTime(LocalDateTime dateTime) {
         if (dateTime == null
                 || !dateTime.isAfter(LocalDateTime.now())) {
@@ -304,12 +396,10 @@ public class AppointmentService {
             );
         }
 
-        if (dateTime.getMinute() % 30 != 0
-                || dateTime.getSecond() != 0
-                || dateTime.getNano() != 0) {
+        if (dateTime.getSecond() != 0 || dateTime.getNano() != 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Randevuyu 30 dakikalık dilimlerden seçin: 10:00, 10:30 gibi."
+                    "Randevu saatini saniye girmeden, saat ve dakika olarak seçin."
             );
         }
     }
@@ -317,7 +407,10 @@ public class AppointmentService {
     private AppointmentResponse toResponse(
             Appointment appointment
     ) {
-        User staff = appointment.getAssignedStaff();
+        User staff = switch (appointment.getStatus()) {
+            case CONFIRMED, COMPLETED -> appointment.getAssignedStaff();
+            default -> null;
+        };
 
         return new AppointmentResponse(
                 appointment.getId(),
@@ -327,7 +420,9 @@ public class AppointmentService {
                 appointment.getRequestDescription(),
                 appointment.getStatus(),
                 staff == null ? null : staff.getId(),
-                staff == null ? null : staff.getFullName()
+                staff == null ? null : staff.getFullName(),
+                staff == null ? null : staff.getAccountNumber(),
+                appointment.getSlot() == null ? null : appointment.getSlot().getId()
         );
     }
 }

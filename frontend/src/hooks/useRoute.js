@@ -13,11 +13,12 @@ export function parseRoute(path) {
     '/password/change': 'password-change',
     '/dashboard': 'dashboard', '/admin': 'dashboard', '/overview': 'dashboard',
     '/vehicles': 'list', '/vehicles/new': 'create',
-    '/appointments': 'appointments', '/appointments/new': 'appointment-create',
-    '/service/vehicles': 'list',
+    '/appointments': 'appointments', '/appointments/new': 'appointment-create', '/appointments/calendar': 'appointment-calendar',
+    '/service/vehicles': 'list', '/service/vehicles/new': 'create',
     '/service-records': 'records', '/service-records/new': 'record-create',
     '/reports': 'reports',
     '/accounts': 'accounts', '/accounts/new': 'account-create',
+    '/profile': 'profile',
   };
   if (Object.hasOwn(pages, clean)) return { ...base, page: pages[clean] };
   const vehicle = clean.match(/^\/(?:service\/)?vehicles\/([1-9]\d*)(?:\/(edit|history))?$/);

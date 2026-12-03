@@ -17,6 +17,7 @@ public record ServiceRecordResponse(
         Integer mileage,
         String replacedParts,
         String description,
-        BigDecimal cost
+        BigDecimal cost,
+        Boolean periodicMaintenance
 ) {
 }

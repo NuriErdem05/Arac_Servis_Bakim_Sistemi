@@ -14,7 +14,6 @@ public class Vehicle {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    //Her araç bir kullanıcıya aittir.
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "owner_id", nullable = false)
     private User owner;
@@ -42,7 +41,6 @@ public class Vehicle {
     @Column(name = "current_mileage", nullable = false)
     private Integer currentMileage;
 
-    //Geçmişi koruyarak aracı arşivlemek için kullanılacak.
     @Column(nullable = false)
     private boolean archived = false;
 

@@ -4,10 +4,10 @@ export const FUEL_TYPES = [
   { value: 'LPG', label: 'LPG' },
   { value: 'HYBRID', label: 'Hibrit' },
   { value: 'ELECTRIC', label: 'Elektrik' },
-  { value: 'OTHER', label: 'Diğer' },
 ];
 
 export function fuelLabel(value) {
+  if (value === 'OTHER') return 'Diğer';
   return FUEL_TYPES.find((fuel) => fuel.value === value)?.label || 'Belirtilmedi';
 }
 
@@ -48,7 +48,8 @@ export function validateVehicle(values, initialVehicle) {
     errors.modelYear = `Model yılı 1886 ile ${maxYear} arasında olmalı.`;
   }
   if (values.engineInfo.trim().length > 150) errors.engineInfo = 'Motor bilgisi en fazla 150 karakter olabilir.';
-  if (!FUEL_TYPES.some((fuel) => fuel.value === values.fuelType)) {
+  const keepsLegacyFuel = initialVehicle?.fuelType === 'OTHER' && values.fuelType === 'OTHER';
+  if (!keepsLegacyFuel && !FUEL_TYPES.some((fuel) => fuel.value === values.fuelType)) {
     errors.fuelType = 'Yakıt türünü seçin.';
   }
   const mileage = Number(values.currentMileage);

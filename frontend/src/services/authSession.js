@@ -26,7 +26,7 @@ export function setSession(token, user = null, notice = '') {
     if (token) window.sessionStorage.setItem(storageKey, token);
     else window.sessionStorage.removeItem(storageKey);
   } catch {
-    // Oturum, tarayıcı depolaması kapalıysa bu sayfada bellekte tutulur.
+    void 0;
   }
   listeners.forEach((listener) => listener());
 }

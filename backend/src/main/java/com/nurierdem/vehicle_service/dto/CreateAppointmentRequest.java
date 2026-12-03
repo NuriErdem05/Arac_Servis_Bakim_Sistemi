@@ -13,12 +13,18 @@ public record CreateAppointmentRequest(
         @Positive(message = "Araç kimliği pozitif olmalıdır.")
         Long vehicleId,
 
-        @NotNull(message = "Randevu tarihi ve saati zorunludur.")
         @Future(message = "Randevu gelecekte bir tarih ve saatte olmalıdır.")
         LocalDateTime appointmentDateTime,
 
         @NotBlank(message = "Talep açıklaması zorunludur.")
         @Size(max = 1000, message = "Talep açıklaması en fazla 1000 karekter olabilir.")
-        String requestDescription
+        String requestDescription,
+
+        @Positive(message = "Randevu saatini seçin.")
+        Long slotId
 ) {
+    public CreateAppointmentRequest(Long ownerId, Long vehicleId, LocalDateTime appointmentDateTime,
+                                    String requestDescription) {
+        this(ownerId, vehicleId, appointmentDateTime, requestDescription, null);
+    }
 }

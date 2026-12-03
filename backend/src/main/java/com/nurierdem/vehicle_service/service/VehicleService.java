@@ -1,9 +1,12 @@
 package com.nurierdem.vehicle_service.service;
 
+import com.nurierdem.vehicle_service.dto.AuthResponse.UserInfo;
 import com.nurierdem.vehicle_service.dto.CreateVehicleRequest;
+import com.nurierdem.vehicle_service.dto.VehicleOwnerResponse;
 import com.nurierdem.vehicle_service.dto.VehicleResponse;
 import com.nurierdem.vehicle_service.entity.User;
 import com.nurierdem.vehicle_service.entity.Vehicle;
+import com.nurierdem.vehicle_service.enums.UserRole;
 import com.nurierdem.vehicle_service.repository.UserRepository;
 import com.nurierdem.vehicle_service.repository.VehicleRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -27,10 +30,28 @@ public class VehicleService {
         this.userRepository = userRepository;
     }
 
+    @Transactional(readOnly = true)
+    public List<VehicleOwnerResponse> getVehicleOwners(UserInfo operator) {
+        return userRepository.findAllByArchivedFalseOrderByFullNameAscIdAsc()
+                .stream()
+                .filter(owner -> canRegisterFor(operator, owner))
+                .map(VehicleOwnerResponse::from)
+                .toList();
+    }
+
     @Transactional
-    public VehicleResponse createVehicle(CreateVehicleRequest request){
-        User owner = userRepository.findById(request.ownerId())
+    public VehicleResponse createVehicle(CreateVehicleRequest request, UserInfo operator) {
+        if (operator.role() == UserRole.USER && !operator.id().equals(request.ownerId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bu hesap adına araç ekleyemezsiniz.");
+        }
+
+        User owner = userRepository.findAccountForUpdate(request.ownerId())
+                .filter(account -> !account.isArchived())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Araç sahibi bulunamadı."));
+
+        if (!canRegisterFor(operator, owner)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bu hesap adına araç ekleyemezsiniz.");
+        }
 
         String normalizedPlate = request.plate().replace(" ","").toUpperCase(Locale.ROOT);
 
@@ -111,6 +132,17 @@ public class VehicleService {
     public VehicleResponse updateVehicle(Long id, Long ownerId, UpdateVehicleRequest request){
         Vehicle vehicle = findActiveVehicleForUpdate(id, ownerId);
         return applyUpdate(vehicle, request);
+    }
+
+    private boolean canRegisterFor(UserInfo operator, User owner) {
+        if (operator.id().equals(owner.getId())) {
+            return true;
+        }
+        return switch (operator.role()) {
+            case ADMIN -> owner.getRole() == UserRole.STAFF || owner.getRole() == UserRole.USER;
+            case STAFF -> owner.getRole() == UserRole.USER;
+            case USER -> false;
+        };
     }
 
     private VehicleResponse applyUpdate(Vehicle vehicle, UpdateVehicleRequest request) {

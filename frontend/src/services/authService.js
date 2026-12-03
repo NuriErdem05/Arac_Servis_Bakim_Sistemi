@@ -34,6 +34,17 @@ export async function changeInitialPassword(password) {
   return readSession(await apiRequest('/auth/change-password', { method: 'POST', body: { password } }));
 }
 
+export async function changePassword(currentPassword, newPassword) {
+  return readSession(await apiRequest('/auth/profile/password', {
+    method: 'POST',
+    body: { currentPassword, newPassword },
+  }));
+}
+
+export function closeOwnAccount(currentPassword) {
+  return apiRequest('/auth/close-account', { method: 'POST', body: { currentPassword } });
+}
+
 export async function getCurrentUser(signal) {
   return validateUser(await apiRequest('/auth/me', { signal }));
 }

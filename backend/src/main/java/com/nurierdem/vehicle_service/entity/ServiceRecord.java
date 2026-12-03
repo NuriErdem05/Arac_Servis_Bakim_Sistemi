@@ -33,6 +33,9 @@ public class ServiceRecord {
     @Column(name = "service_type", nullable = false, length = 20)
     private ServiceType serviceType;
 
+    @Column(name = "periodic_maintenance")
+    private Boolean periodicMaintenance;
+
     @Column(name = "service_date", nullable = false)
     private LocalDate serviceDate;
 

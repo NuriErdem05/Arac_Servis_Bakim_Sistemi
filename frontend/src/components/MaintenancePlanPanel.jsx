@@ -57,12 +57,12 @@ export default function MaintenancePlanPanel({ vehicleId, scope }) {
             {' '}İlk dolan sınır esas alınır.
           </p>
           {!schedule ? (
-            <p className="section-description">Bakım planı için bu araca bir bakım kaydı eklenmeli.</p>
+            <p className="section-description">Bakım planı için bu araca bir periyodik bakım kaydı eklenmeli.</p>
           ) : (
             <>
               <dl className="detail-specs">
                 <div>
-                  <dt>Son bakım</dt>
+                  <dt>Son periyodik bakım</dt>
                   <dd>{formatDate(schedule.lastMaintenanceDate)} · {formatNumber(schedule.lastMaintenanceMileage)} km</dd>
                 </div>
                 <div>

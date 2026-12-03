@@ -12,6 +12,7 @@ import VehicleEditPage from './pages/VehicleEditPage';
 import AdminHomePage from './pages/AdminHomePage';
 import AppointmentListPage from './pages/AppointmentListPage';
 import AppointmentCreatePage from './pages/AppointmentCreatePage';
+import AppointmentCalendarPage from './pages/AppointmentCalendarPage';
 import AppointmentDetailPage from './pages/AppointmentDetailPage';
 import ServiceRecordListPage from './pages/ServiceRecordListPage';
 import ServiceRecordCreatePage from './pages/ServiceRecordCreatePage';
@@ -22,6 +23,7 @@ import LoginPage from './pages/LoginPage';
 import PasswordSetupPage from './pages/PasswordSetupPage';
 import AccountListPage from './pages/AccountListPage';
 import AccountCreatePage from './pages/AccountCreatePage';
+import ProfilePage from './pages/ProfilePage';
 
 export default function App() {
   const { route, navigate } = useRoute();
@@ -84,9 +86,13 @@ export default function App() {
   }
 
   function onLogout() {
+    finishLogout('');
+  }
+
+  function finishLogout(message) {
     setRegisteredEmail('');
     setRestoreError('');
-    setSession(null);
+    setSession(null, null, message);
     navigate('/login', { replace: true });
   }
 
@@ -113,10 +119,11 @@ export default function App() {
     />;
   }
 
-  return <AuthenticatedApp user={user} route={activeRoute} navigate={navigate} onLogout={onLogout} />;
+  return <AuthenticatedApp user={user} route={activeRoute} navigate={navigate} onLogout={onLogout}
+    onAccountClosed={() => finishLogout('Hesabınız silindi.')} />;
 }
 
-function AuthenticatedApp({ user, route, navigate, onLogout }) {
+function AuthenticatedApp({ user, route, navigate, onLogout, onAccountClosed }) {
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
@@ -136,12 +143,13 @@ function AuthenticatedApp({ user, route, navigate, onLogout }) {
     page = <PageMessage title="Bu sayfaya erişim yetkiniz yok" message="Hesabınızın izin verdiği işlemlere ana menüden ulaşabilirsiniz." homePath={getHomePath(user.role)} />;
   } else if (route.page === 'dashboard') page = <AdminHomePage />;
   else if (route.page === 'list') page = <VehicleListPage scope={route.scope} />;
-  else if (route.page === 'create') page = <VehicleCreatePage onSaved={onSaved} />;
+  else if (route.page === 'create') page = <VehicleCreatePage user={user} scope={route.scope} onSaved={onSaved} />;
   else if (route.page === 'detail') page = <VehicleDetailPage key={route.id} id={route.id} scope={route.scope} />;
   else if (route.page === 'edit') page = <VehicleEditPage key={route.id} id={route.id} scope={route.scope} onSaved={onSaved} />;
   else if (route.page === 'history') page = <VehicleHistoryPage id={route.id} scope={route.scope} user={user} />;
   else if (route.page === 'appointments') page = <AppointmentListPage user={user} />;
   else if (route.page === 'appointment-create') page = <AppointmentCreatePage query={route.query} onSaved={onSaved} user={user} />;
+  else if (route.page === 'appointment-calendar') page = <AppointmentCalendarPage user={user} />;
   else if (route.page === 'appointment-detail') page = <AppointmentDetailPage id={route.id} user={user} />;
   else if (route.page === 'records') page = <ServiceRecordListPage />;
   else if (route.page === 'record-create') page = <ServiceRecordCreatePage query={route.query} onSaved={onSaved} user={user} />;
@@ -149,6 +157,7 @@ function AuthenticatedApp({ user, route, navigate, onLogout }) {
   else if (route.page === 'reports') page = <ReportsPage />;
   else if (route.page === 'accounts') page = <AccountListPage />;
   else if (route.page === 'account-create') page = <AccountCreatePage onDone={() => onSaved('Hesap oluşturuldu.', '/accounts')} />;
+  else if (route.page === 'profile') page = <ProfilePage user={user} onAccountClosed={onAccountClosed} />;
   else page = <PageMessage title="Sayfa bulunamadı" message="İstediğiniz sayfa mevcut değil." homePath={getHomePath(user.role)} />;
 
   return <AppShell page={route.page} user={user} onLogout={onLogout}>{notice && <div className="success-notice" role="status"><Icon name="check" /><span>{notice}</span><button type="button" aria-label="Bildirimi kapat" onClick={() => setNotice('')}><Icon name="close" size={17} /></button></div>}<div key={route.path}>{page}</div></AppShell>;

@@ -34,7 +34,6 @@ svg { vertical-align: middle; flex-shrink: 0; }
 .skip-link { position: fixed; top: -80px; left: 16px; z-index: 100; padding: 12px 18px; background: white; border: 1px solid #333; }
 .skip-link:focus { top: 12px; }
 
-/* Ortak sayfa düzeni */
 .service-layout { display: flex; flex-direction: column; min-height: 100vh; }
 .service-header-inner { margin: 0 auto; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
 .service-brand { font-size: 22px; font-weight: 600; }
@@ -54,7 +53,6 @@ h1 { margin: 0; }
 .success-notice { display: flex; align-items: center; gap: 12px; border: 1px solid #bbb; padding: 13px 16px; margin-bottom: 24px; line-height: 1.6; }
 .success-notice button { display: inline-flex; align-items: center; margin-left: auto; background: none; border: 0; padding: 7px; color: #555; }
 
-/* Arama ve araç kayıtları */
 .collection-toolbar { display: grid; grid-template-columns: minmax(200px,1fr) 210px 240px; background: white; border: 1px solid var(--line); }
 .collection-toolbar label { display: block; margin-bottom: 9px; }
 .search-control { display: flex; align-items: center; gap: 9px; border: 1px solid #bdbdbd; background: white; padding: 0 12px; height: 42px; border-radius: 2px; }
@@ -87,7 +85,6 @@ h1 { margin: 0; }
 .card-actions a { display: inline-flex; align-items: center; justify-content: center; border: 1px solid #bfbfbf; padding: 8px 11px; min-height: 36px; border-radius: 2px; font-size: 12px; }
 .card-actions a:hover { background: #f0f0f0; border-color: #888; }
 
-/* Ekleme ve düzenleme */
 .form-page { max-width: 900px; margin: 0 auto; }
 .form-layout { width: 100%; }
 .vehicle-form { border: 1px solid var(--line); background: white; }
@@ -107,7 +104,6 @@ h1 { margin: 0; }
 .form-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px; border-top: 1px solid #e4e4e4; padding-top: 24px; margin-top: 30px; }
 .form-error { display: flex; align-items: start; gap: 10px; padding: 14px; margin-bottom: 24px; background: #fff4f5; border: 1px solid #e6c9ce; color: var(--danger); font-size: 13px; line-height: 1.7; }
 
-/* Araç detayı */
 .detail-hero { display: flex; align-items: center; justify-content: space-between; gap: 28px; padding: 27px 30px; border: 1px solid var(--line); background: white; margin-bottom: 24px; }
 .detail-plate { font-family: 'Courier New', monospace; font-weight: 700; font-size: 24px; letter-spacing: .5px; }
 .vehicle-identification h2 { font-size: 18px; margin: 14px 0 7px; font-weight: 500; }
@@ -123,7 +119,6 @@ h1 { margin: 0; }
 .detail-specs dt { line-height: 1.7; }
 .detail-specs dd { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
 
-/* Durumlar ve telefon görünümü */
 .state-panel, .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 15px; padding: 36px 22px; background: white; border: 1px solid var(--line); color: #666; }
 .state-panel h2, .empty-state h2 { color: #333; margin: 0; font-weight: 500; font-size: 20px; }
 .state-panel p, .empty-state p { line-height: 1.8; margin: 0 0 5px; max-width: 440px; }
@@ -179,13 +174,13 @@ h1 { margin: 0; }
 body { line-height: 1.5; }
 button, input, select, textarea { font: inherit; }
 
-/* Ortak tema ve gezinme */
 button, .button, .service-nav a, .quick-links a { transition: background-color .15s, border-color .15s, box-shadow .15s; }
 .service-header { background: var(--header-surface); color: #fff; border-bottom: 1px solid var(--line); }
 .service-header a:focus-visible { outline-color: var(--header-accent); }
 .service-header-inner { max-width: 1180px; min-height: 88px; gap: 30px; }
 .service-brand { display: flex; align-items: center; gap: 12px; flex-shrink: 0; white-space: nowrap; letter-spacing: -.5px; }
-.brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; background: #303a47; color: white; border-radius: 12px; }
+.brand-mark { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; background: #303a47; border-radius: 12px; }
+.brand-logo { display: block; filter: invert(1); }
 .brand-copy { display: flex; flex-direction: column; gap: 4px; }
 .brand-copy strong { font-size: 21px; font-weight: 650; line-height: 1.15; }
 .brand-copy small { color: #c4ccd6; font-size: 10px; font-weight: 400; letter-spacing: .15px; }
@@ -198,7 +193,16 @@ h1 { font-size: 32px; font-weight: 650; letter-spacing: -1px; line-height: 1.25;
 .page-heading { margin-bottom: 30px; align-items: center; }
 .page-eyebrow { margin: 0 0 9px; color: #73736b; font-size: 10px; font-weight: 650; letter-spacing: 1.6px; text-transform: uppercase; }
 .page-description { color: #71716a; font-size: 13px; line-height: 1.8; margin-top: 10px; }
-.service-footer { max-width: 1132px; color: #8b8b85; padding: 22px 0; }
+.service-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px 20px;
+  max-width: 1132px;
+  padding: 22px 0;
+  color: #636565;
+}
+.service-footer strong { color: var(--ink); font-weight: 600; }
 .button { border-radius: 8px; font-size: 12px; font-weight: 550; padding: 11px 17px; min-height: 43px; }
 .button-primary { background: #272727; border-color: #272727; box-shadow: 0 2px 3px #0000000a; }
 .button-primary:hover { background: #424242; border-color: #424242; }
@@ -208,7 +212,6 @@ h1 { font-size: 32px; font-weight: 650; letter-spacing: -1px; line-height: 1.25;
 .success-notice { border-color: #d9ded7; background: #fafcf9; border-radius: 10px; font-size: 13px; }
 .back-link { font-size: 12px; color: #7c7c75; gap: 8px; margin-bottom: 24px; }
 
-/* Genel bakış ve hızlı işlemler */
 .overview-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; margin: 0 0 20px; }
 .overview-summary > div { min-width: 0; padding: 22px 24px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 3px 8px #20202003; }
 .overview-summary dt { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #6e6e66; font-size: 11px; font-weight: 400; line-height: 1.6; margin-bottom: 16px; }
@@ -235,7 +238,6 @@ h1 { font-size: 32px; font-weight: 650; letter-spacing: -1px; line-height: 1.25;
 .overview-filters [aria-pressed="true"] { background: #fff; color: #33332e; border-color: #e0e0d8; box-shadow: 0 1px 4px #00000008; }
 .overview-count { color: #73736a; font-size: 11px; margin: 20px 0 12px; line-height: 1.7; }
 
-/* Ortak kayıt tabloları */
 .table-scroll { max-width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: white; box-shadow: 0 3px 8px #20202002; }
 .data-table { width: 100%; min-width: 800px; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 12px; line-height: 1.8; }
 .data-table th, .data-table td { padding: 19px 20px; vertical-align: middle; border-bottom: 1px solid #f0f0ec; }
@@ -249,7 +251,6 @@ h1 { font-size: 32px; font-weight: 650; letter-spacing: -1px; line-height: 1.25;
 .plate-text { font-family: "Courier New", monospace; font-weight: 700; font-size: 13px; white-space: nowrap; letter-spacing: .3px; }
 .description-cell { min-width: 150px; max-width: 270px; color: #74746a; overflow-wrap: anywhere; white-space: pre-wrap; }
 
-/* Formlar, filtreler ve detay panelleri */
 .collection-toolbar { border-radius: 12px; border-color: var(--line); padding: 22px; gap: 20px; box-shadow: 0 3px 8px #20202002; }
 .collection-toolbar label { font-size: 11px; color: #76766d; font-weight: 500; }
 .filter-control input, .filter-control select { width: 100%; min-width: 0; height: 43px; padding: 10px 12px; color: #4f4f48; background: #fff; border: 1px solid #dfdfd8; border-radius: 7px; font-size: 12px; }

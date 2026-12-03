@@ -3,6 +3,8 @@ package com.nurierdem.vehicle_service.controller;
 import com.nurierdem.vehicle_service.dto.AuthResponse;
 import com.nurierdem.vehicle_service.dto.AuthResponse.UserInfo;
 import com.nurierdem.vehicle_service.dto.ChangeInitialPasswordRequest;
+import com.nurierdem.vehicle_service.dto.ChangePasswordRequest;
+import com.nurierdem.vehicle_service.dto.CloseAccountRequest;
 import com.nurierdem.vehicle_service.dto.LoginRequest;
 import com.nurierdem.vehicle_service.dto.RegisterRequest;
 import com.nurierdem.vehicle_service.entity.User;
@@ -51,6 +53,17 @@ public class AuthController {
     @PostMapping("/change-password")
     public ResponseEntity<AuthResponse> changeInitialPassword(@Valid @RequestBody ChangeInitialPasswordRequest request) {
         return session(accounts.changeInitialPassword(accountAccess.current(), request.password()));
+    }
+
+    @PostMapping("/profile/password")
+    public ResponseEntity<AuthResponse> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        return session(accounts.changePassword(accountAccess.current(), request));
+    }
+
+    @PostMapping("/close-account")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void closeAccount(@Valid @RequestBody CloseAccountRequest request) {
+        accounts.closeOwnAccount(accountAccess.current(), request.currentPassword());
     }
 
     private ResponseEntity<AuthResponse> session(User user) {

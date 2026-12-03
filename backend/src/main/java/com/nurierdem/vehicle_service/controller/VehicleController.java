@@ -3,11 +3,13 @@ package com.nurierdem.vehicle_service.controller;
 import com.nurierdem.vehicle_service.dto.CreateVehicleRequest;
 import com.nurierdem.vehicle_service.dto.MaintenancePlanResponse;
 import com.nurierdem.vehicle_service.dto.UpdateVehicleRequest;
+import com.nurierdem.vehicle_service.dto.VehicleOwnerResponse;
 import com.nurierdem.vehicle_service.dto.VehicleResponse;
 import com.nurierdem.vehicle_service.security.AccountAccess;
 import com.nurierdem.vehicle_service.service.VehicleService;
 import com.nurierdem.vehicle_service.service.MaintenancePlanService;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -29,8 +31,7 @@ public class VehicleController {
 
     @PostMapping
     public ResponseEntity<VehicleResponse> createVehicle(@Valid @RequestBody CreateVehicleRequest request){
-        access.requireSelfOrAdmin(request.ownerId());
-        VehicleResponse response = vehicleService.createVehicle(request);
+        VehicleResponse response = vehicleService.createVehicle(request, access.current().user());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -38,6 +39,12 @@ public class VehicleController {
     public List<VehicleResponse> getVehicles(@RequestParam("ownerId") Long ownerId){
         access.requireSelf(ownerId);
         return vehicleService.getVehiclesByOwner(ownerId);
+    }
+
+    @GetMapping("/owners")
+    public ResponseEntity<List<VehicleOwnerResponse>> getVehicleOwners() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(vehicleService.getVehicleOwners(access.current().user()));
     }
 
     @GetMapping("/service")

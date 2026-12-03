@@ -1,8 +1,8 @@
 package com.nurierdem.vehicle_service.repository;
 
 import com.nurierdem.vehicle_service.entity.ServiceRecord;
-import com.nurierdem.vehicle_service.enums.ServiceType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.time.LocalDate;
@@ -12,8 +12,16 @@ public interface ServiceRecordRepository extends JpaRepository<ServiceRecord, Lo
     List<ServiceRecord> findAllByOrderByServiceDateDescIdDesc();
 
     List<ServiceRecord>findAllByVehicle_IdOrderByServiceDateDescIdDesc(Long vehicleId);
-    Optional<ServiceRecord> findFirstByVehicle_IdAndServiceTypeOrderByServiceDateDescMileageDescIdDesc(
-            Long vehicleId, ServiceType serviceType);
+
+    @Query(value = """
+            select * from service_records
+            where vehicle_id = :vehicleId
+              and service_type = 'MAINTENANCE'
+              and periodic_maintenance is not false
+            order by service_date desc, mileage desc, id desc
+            limit 1
+            """, nativeQuery = true)
+    Optional<ServiceRecord> findLatestPeriodicMaintenance(Long vehicleId);
 
     boolean existsByAppointment_Id(Long appointmentId);
 

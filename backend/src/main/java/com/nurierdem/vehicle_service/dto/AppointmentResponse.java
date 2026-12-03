@@ -12,6 +12,8 @@ public record AppointmentResponse(
         String requestDescription,
         AppointmentStatus status,
         Long assignedStaffId,
-        String assignedStaffName
+        String assignedStaffName,
+        String assignedStaffNumber,
+        Long slotId
 ) {
 }

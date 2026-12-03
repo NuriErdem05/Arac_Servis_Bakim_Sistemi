@@ -17,6 +17,7 @@ export default function TemporaryPasswordPanel({ account, onDismiss }) {
     <section className="detail-panel temporary-password-panel" aria-labelledby="temporary-password-title">
       <h2 id="temporary-password-title">Geçici şifre</h2>
       <p>{account.user.fullName} · {account.user.email}</p>
+      {account.user.accountNumber && <p>Hesap numarası {account.user.accountNumber}</p>}
       <p>Bu şifreyi hesap sahibine iletin. İlk girişte kendi şifresini belirlemesi gerekecek.</p>
       <div className="form-field">
         <label htmlFor="temporary-password">Geçici şifre</label>

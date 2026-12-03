@@ -20,7 +20,7 @@ public interface VehicleRepository extends JpaRepository<Vehicle,Long> {
     Optional<Vehicle> findByIdAndOwner_IdAndArchivedFalse(Long id, Long ownerId);
 
     boolean existsByPlate(String plate);
-    boolean existsByPlateAndIdNot(String plate, Long id); //Aynı plaka başka bir araçta var mı yok mu
+    boolean existsByPlateAndIdNot(String plate, Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from Vehicle v where v.id = :id and v.archived = false")

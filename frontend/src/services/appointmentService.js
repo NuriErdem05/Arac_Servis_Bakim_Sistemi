@@ -35,4 +35,10 @@ export async function getAppointment(id, user, signal) {
 }
 export function createAppointment(body) { return apiRequest('/appointments', { method: 'POST', body }); }
 export function assignStaff(id, staffId) { return apiRequest(`/appointments/${Number(id)}/staff`, { method: 'PUT', body: { staffId: Number(staffId) } }); }
-export function updateStatus(id, status) { return apiRequest(`/appointments/${Number(id)}/status`, { method: 'PUT', body: { status } }); }
+export function getAssignableStaff(id, signal) {
+  return apiRequest(`/appointments/service/${Number(id)}/assignable-staff`, { signal });
+}
+export function updateStatus(id, status, staffId) {
+  const body = staffId == null ? { status } : { status, staffId: Number(staffId) };
+  return apiRequest(`/appointments/${Number(id)}/status`, { method: 'PUT', body });
+}

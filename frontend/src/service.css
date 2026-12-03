@@ -1,12 +1,148 @@
-/* Servis kayıtları, araç geçmişi ve dönem özetleri. */
 .service-brand { min-width: 0; flex-shrink: 1; }
 .brand-copy { min-width: 0; }
 .brand-copy strong { white-space: normal; line-height: 1.3; }
 .service-header-inner { flex-wrap: wrap; row-gap: 14px; padding-top: 18px; padding-bottom: 18px; }
 .service-nav { flex-wrap: wrap; }
 .page-heading { flex-wrap: wrap; }
-.quick-links-home { grid-template-columns: repeat(3,minmax(0,1fr)); }
-.quick-links-home a { padding: 18px; gap: 12px; }
+.dashboard-summary {
+  display: grid;
+  grid-template-columns: minmax(0, .82fr) minmax(0, 3.16fr);
+  gap: 11px;
+  margin-bottom: 25px;
+}
+.dashboard-summary dl {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.summary-appointments {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 1.04fr);
+}
+.dashboard-summary dl > div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-width: 0;
+  padding: 11px 18px;
+}
+.summary-appointments > div + div { border-inline-start: 1px solid var(--line); }
+.dashboard-summary dt {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-content: start;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: #5c5d5c;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.dashboard-summary dt svg { color: #7c7c73; }
+.dashboard-summary dd {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 550;
+  line-height: 1.15;
+  letter-spacing: -.9px;
+  font-variant-numeric: tabular-nums;
+}
+.summary-pending dd { color: var(--status-incomplete-text); }
+.dashboard-flow-heading { flex-wrap: wrap; align-items: center; }
+.dashboard-flow-heading p { margin: 5px 0 0; color: #636565; font-size: 12px; }
+.dashboard-flow-heading a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 8px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.dashboard-flow-heading a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.dashboard .overview-filters {
+  display: flex;
+  gap: clamp(8px, 2vw, 24px);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+.dashboard .overview-filters button {
+  flex: 0 1 auto;
+  padding: 8px 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: #636565;
+  font-size: 12px;
+}
+.dashboard .overview-filters button:hover { color: var(--ink); }
+.dashboard .overview-filters [aria-pressed="true"] {
+  border-bottom-color: var(--ink);
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  font-weight: 650;
+}
+.dashboard-empty { margin: 0; padding: 16px 0; color: #636565; font-size: 13px; }
+
+.grouped-list { display: grid; gap: 11px; }
+.grouped-list-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+  padding-inline: 1px;
+}
+.grouped-list-heading :is(h2, h3) { margin: 0; font-size: 13px; font-weight: 650; }
+.grouped-list-heading span { flex-shrink: 0; color: #636565; font-size: 11px; }
+.grouped-list-rows {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.grouped-list-row {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  min-height: 49px;
+  padding: 6px 13px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.grouped-list-row + .grouped-list-row { border-top: 1px solid #f0f0ec; }
+.appointment-groups .grouped-list-row { grid-template-columns: 80px minmax(0, 1fr) 132px 112px 73px; }
+.vehicle-groups .grouped-list-row { grid-template-columns: 128px minmax(0, 1fr) 116px 119px 143px; }
+.service-record-groups .grouped-list-row { grid-template-columns: 97px minmax(0, 1fr) 134px 112px 83px; }
+.grouped-list-row .grouped-primary { display: grid; gap: 2px; min-width: 0; }
+.grouped-primary strong { font-size: 13px; font-weight: 600; line-height: 1.35; }
+.grouped-primary :is(small, time, .plate-text) { color: #636565; }
+.grouped-primary :is(small, time) { font-size: 11px; }
+.grouped-list-row .plate-text { white-space: normal; }
+.grouped-time, .grouped-amount { font-weight: 650; font-variant-numeric: tabular-nums; }
+.grouped-plate { justify-self: start; }
+.grouped-plate:hover { text-decoration: underline; text-underline-offset: 3px; }
+.grouped-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+.grouped-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 25px;
+  padding: 3px 8px;
+  border: 1px solid #e5e5df;
+  border-radius: 6px;
+  background: var(--surface);
+  color: #62625a;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.grouped-link:hover { border-color: #96968c; color: var(--ink); }
+
 .vehicle-quick-links { margin-top: 22px; }
 .maintenance-plan .section-heading { flex-wrap: wrap; gap: 8px 16px; }
 .maintenance-plan .detail-specs dd small {
@@ -48,12 +184,42 @@
 @media (max-width: 1100px) {
   .service-header-inner { align-items: start; }
   .service-nav { width: 100%; }
-  .quick-links-home { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .grouped-list-row {
+    row-gap: 8px;
+    padding-block: 9px;
+  }
+  .grouped-list .grouped-list-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .appointment-groups .grouped-list-row {
+    grid-template-areas: "primary status" "time staff" "actions actions";
+  }
+  .vehicle-groups .grouped-list-row {
+    grid-template-areas: "primary primary" "plate year" "mileage actions";
+  }
+  .service-record-groups .grouped-list-row {
+    grid-template-areas: "plate amount" "primary primary" "mileage actions";
+  }
+  .grouped-primary { grid-area: primary; }
+  .grouped-time { grid-area: time; }
+  .grouped-staff { grid-area: staff; }
+  .grouped-status { grid-area: status; }
+  .grouped-plate { grid-area: plate; }
+  .grouped-year { grid-area: year; }
+  .grouped-mileage { grid-area: mileage; }
+  .grouped-amount { grid-area: amount; }
+  .grouped-actions { grid-area: actions; }
+  .grouped-list-row :is(.grouped-staff, .grouped-status, .grouped-year, .grouped-amount) { text-align: end; }
+  .grouped-link { min-height: 36px; }
 }
 @media (max-width: 650px) {
   .toolbar-two, .report-grid { grid-template-columns: 1fr; }
   .overview-summary .summary-value { font-size: 21px; }
-  .quick-links-home { gap: 12px; }
+  .dashboard-summary { grid-template-columns: minmax(0, 1fr); margin-bottom: 25px; }
+  .summary-appointments { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dashboard-summary dl > div { padding-inline: 9px; }
+  .summary-appointments dt { display: flex; flex-direction: column; gap: 5px; overflow-wrap: anywhere; }
+  .dashboard .page-heading .button-row .button { flex: 1 0 auto; }
   .report-grid { gap: 16px; }
 }
 @media (max-width: 560px) {
@@ -86,3 +252,22 @@
   color: #8f2127;
 }
 .account-delete-button:not(:disabled):hover { background: #f9eaea; }
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: start;
+  gap: 18px;
+}
+.profile-grid .profile-section { margin: 0; min-width: 0; }
+.profile-details { grid-template-columns: minmax(0, 1fr); }
+.profile-details > div { grid-template-columns: minmax(72px, .35fr) minmax(0, 1fr); }
+.profile-details dd { overflow-wrap: anywhere; }
+.profile-form { display: grid; gap: 15px; }
+.profile-form button { justify-self: start; }
+.profile-close { grid-column: 1 / -1; }
+.profile-close > p:not(.account-error) { margin: 0 0 16px; color: #595e65; font-size: 14px; }
+.profile-close .profile-form { max-width: 420px; }
+@media (max-width: 700px) {
+  .profile-grid { grid-template-columns: minmax(0, 1fr); }
+}

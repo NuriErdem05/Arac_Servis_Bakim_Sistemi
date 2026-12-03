@@ -1,6 +1,7 @@
 package com.nurierdem.vehicle_service.service;
 
 import com.nurierdem.vehicle_service.dto.AuthResponse.UserInfo;
+import com.nurierdem.vehicle_service.dto.ChangePasswordRequest;
 import com.nurierdem.vehicle_service.dto.CreateUserRequest;
 import com.nurierdem.vehicle_service.dto.RegisterRequest;
 import com.nurierdem.vehicle_service.dto.TemporaryAccountResponse;
@@ -53,6 +54,20 @@ public class AccountService {
         if (user.getRole() == UserRole.ADMIN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Yönetici hesapları silinemez.");
         }
+        archive(user);
+    }
+
+    @Transactional
+    public void closeOwnAccount(AccountPrincipal account, String currentPassword) {
+        User user = currentAccountForUpdate(account);
+        if (user.getRole() != UserRole.USER || user.isMustChangePassword()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bu hesap profilden silinemez.");
+        }
+        requireCurrentPassword(user, currentPassword);
+        archive(user);
+    }
+
+    private void archive(User user) {
         if (!user.isArchived()) {
             user.setArchived(true);
             user.setCredentialVersion(user.getCredentialVersion() + 1);
@@ -84,19 +99,49 @@ public class AccountService {
 
     @Transactional
     public User changeInitialPassword(AccountPrincipal account, String password) {
+        User user = currentAccountForUpdate(account);
+        if (!user.isMustChangePassword()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bu hesap ilk şifresini zaten belirledi.");
+        }
+        replacePassword(user, password, "Geçici şifreden farklı bir şifre belirleyin.");
+        return user;
+    }
+
+    @Transactional
+    public User changePassword(AccountPrincipal account, ChangePasswordRequest request) {
+        User user = currentAccountForUpdate(account);
+        if (user.isMustChangePassword()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Önce yeni şifrenizi belirleyin.");
+        }
+        requireCurrentPassword(user, request.currentPassword());
+        replacePassword(user, request.newPassword(), "Mevcut şifreden farklı bir şifre belirleyin.");
+        return user;
+    }
+
+    private User currentAccountForUpdate(AccountPrincipal account) {
         User user = users.findAccountForUpdate(account.user().id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Hesap bulunamadı."));
-        if (user.isArchived() || !user.isMustChangePassword() || user.getCredentialVersion() != account.credentialVersion()) {
+        if (user.isArchived() || !user.hasPassword() || user.getCredentialVersion() != account.credentialVersion()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Oturum geçersiz. Yeniden giriş yapın.");
         }
+        return user;
+    }
+
+    private void requireCurrentPassword(User user, String currentPassword) {
+        if (currentPassword.getBytes(StandardCharsets.UTF_8).length > 72
+                || !passwords.matches(currentPassword, user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mevcut şifre hatalı.");
+        }
+    }
+
+    private void replacePassword(User user, String password, String duplicateMessage) {
         String hash = encodePassword(password);
         if (passwords.matches(password, user.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçici şifreden farklı bir şifre belirleyin.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, duplicateMessage);
         }
         user.setPasswordHash(hash);
         user.setMustChangePassword(false);
         user.setCredentialVersion(user.getCredentialVersion() + 1);
-        return user;
     }
 
     private User newUser(String name, String email, UserRole role) {

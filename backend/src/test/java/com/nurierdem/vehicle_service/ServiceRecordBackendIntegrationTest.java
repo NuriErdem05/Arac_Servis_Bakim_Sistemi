@@ -4,6 +4,8 @@ import com.nurierdem.vehicle_service.dto.*;
 import com.nurierdem.vehicle_service.entity.*;
 import com.nurierdem.vehicle_service.enums.*;
 import com.nurierdem.vehicle_service.repository.*;
+import com.nurierdem.vehicle_service.dto.AuthResponse.UserInfo;
+import com.nurierdem.vehicle_service.service.AppointmentCalendar;
 import com.nurierdem.vehicle_service.service.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -48,6 +50,8 @@ class ServiceRecordBackendIntegrationTest {
     @Autowired VehicleService vehicleService;
     @Autowired ServiceRecordRepository records;
     @Autowired AppointmentRepository appointments;
+    @Autowired AppointmentSlotRepository slots;
+    @Autowired AppointmentCalendar calendar;
     @Autowired VehicleRepository vehicles;
     @Autowired UserRepository users;
     @Autowired WebApplicationContext context;
@@ -66,6 +70,7 @@ class ServiceRecordBackendIntegrationTest {
     void setup() {
         records.deleteAll();
         appointments.deleteAll();
+        slots.deleteAll();
         vehicles.deleteAll();
         users.deleteAll();
         owner = saveUser("Sahip", "owner@example.test");
@@ -75,6 +80,8 @@ class ServiceRecordBackendIntegrationTest {
         vehicle = saveVehicle(owner, "58ABC123");
         otherVehicle = saveVehicle(otherOwner, "58DBC123");
         LocalDateTime time = LocalDateTime.now().plusDays(2).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        calendar.publish(UserInfo.from(staff), staff.getId(),
+                new AppointmentCalendar.Period(time.toLocalDate(), time.toLocalTime(), time.plusMinutes(30).toLocalTime()));
         appointmentId = appointmentService.createAppointment(new CreateAppointmentRequest(
                 owner.getId(), vehicle.getId(), time, "Bakım")).id();
         appointmentService.assignStaff(appointmentId, new AssignAppointmentStaffRequest(staff.getId()));
@@ -107,7 +114,10 @@ class ServiceRecordBackendIntegrationTest {
         LocalDate lastMaintenance = LocalDate.now().minusMonths(4);
         service.createServiceRecordForManagement(new CreateServiceRecordRequest(
                 vehicle.getId(), null, staff.getId(), ServiceType.REPAIR,
-                lastMaintenance.plusDays(12), 47500, null, "Fren onarımı", BigDecimal.ZERO));
+                lastMaintenance.plusDays(12), 47500, null, "Fren onarımı", BigDecimal.ZERO, false));
+        service.createServiceRecordForManagement(new CreateServiceRecordRequest(
+                vehicle.getId(), null, staff.getId(), ServiceType.MAINTENANCE,
+                lastMaintenance.plusDays(8), 47000, null, "Polen filtresi değişimi", BigDecimal.ZERO, false));
         mvc.perform(get("/api/vehicles/service/{id}/maintenance-plan", vehicle.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.intervalMonths").value(12))
@@ -129,6 +139,39 @@ class ServiceRecordBackendIntegrationTest {
         mvc.perform(get("/api/vehicles/{id}/maintenance-plan", vehicle.getId())
                         .param("ownerId", otherOwner.getId().toString()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void legacyPlanIsRetainedUntilACompletedPeriodicMaintenanceUpdatesIt() throws Exception {
+        LocalDate oldDate = LocalDate.now().minusMonths(3);
+        ServiceRecordResponse oldRecord = service.createServiceRecordForManagement(request(null, oldDate, 45000));
+        jdbc.update("update service_records set periodic_maintenance = null where id = ?", oldRecord.id());
+
+        String path = "/api/vehicles/service/{id}/maintenance-plan";
+        mvc.perform(get(path, vehicle.getId()))
+                .andExpect(jsonPath("$.schedule.lastMaintenanceDate").value(oldDate.toString()));
+
+        LocalDate today = LocalDate.now();
+        ServiceRecordResponse ordinary = service.createServiceRecordForManagement(new CreateServiceRecordRequest(
+                vehicle.getId(), null, staff.getId(), ServiceType.MAINTENANCE, today,
+                47000, null, "Yalnızca yağ değişimi", BigDecimal.ZERO, null));
+        assertThat(ordinary.periodicMaintenance()).isFalse();
+        mvc.perform(get(path, vehicle.getId()))
+                .andExpect(jsonPath("$.schedule.lastMaintenanceMileage").value(45000))
+                .andExpect(jsonPath("$.schedule.kilometersUntilMaintenance").value(13000));
+
+        assertThatThrownBy(() -> service.createServiceRecordForManagement(new CreateServiceRecordRequest(
+                vehicle.getId(), null, staff.getId(), ServiceType.REPAIR, today,
+                47000, null, "Onarım", BigDecimal.ZERO, true)))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                        assertThat(error.getStatusCode().value()).isEqualTo(400));
+
+        ServiceRecordResponse completed = service.createServiceRecordForManagement(request(null, today, 47100));
+        assertThat(completed.periodicMaintenance()).isTrue();
+        mvc.perform(get(path, vehicle.getId()))
+                .andExpect(jsonPath("$.schedule.lastMaintenanceDate").value(today.toString()))
+                .andExpect(jsonPath("$.schedule.nextMaintenanceMileage").value(62100))
+                .andExpect(jsonPath("$.schedule.kilometersUntilMaintenance").value(15000));
     }
 
     @Test
@@ -339,7 +382,7 @@ class ServiceRecordBackendIntegrationTest {
 
     private CreateServiceRecordRequest request(Long appointment, LocalDate date, Integer mileage) {
         return new CreateServiceRecordRequest(vehicle.getId(), appointment, staff.getId(), ServiceType.MAINTENANCE,
-                date, mileage, "  Yağ filtresi  ", "  Yağ bakımı  ", new BigDecimal("1250.75"));
+                date, mileage, "  Yağ filtresi  ", "  Yağ bakımı  ", new BigDecimal("1250.75"), true);
     }
 
     private String json(Long vehicleId, Long appointment, Long staffId, LocalDate date, Integer mileage, String cost) {

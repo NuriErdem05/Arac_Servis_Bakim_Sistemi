@@ -4,6 +4,8 @@ import com.nurierdem.vehicle_service.dto.*;
 import com.nurierdem.vehicle_service.entity.*;
 import com.nurierdem.vehicle_service.enums.*;
 import com.nurierdem.vehicle_service.repository.*;
+import com.nurierdem.vehicle_service.dto.AuthResponse.UserInfo;
+import com.nurierdem.vehicle_service.service.AppointmentCalendar;
 import com.nurierdem.vehicle_service.service.AppointmentService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,6 +49,8 @@ class AppointmentBackendIntegrationTest {
 
     @Autowired AppointmentService service;
     @Autowired AppointmentRepository appointments;
+    @Autowired AppointmentSlotRepository slots;
+    @Autowired AppointmentCalendar calendar;
     @Autowired ServiceRecordRepository records;
     @Autowired VehicleRepository vehicles;
     @Autowired UserRepository users;
@@ -64,6 +68,7 @@ class AppointmentBackendIntegrationTest {
     void setup() {
         records.deleteAll();
         appointments.deleteAll();
+        slots.deleteAll();
         vehicles.deleteAll();
         users.deleteAll();
         owner = saveUser("Araç sahibi", "owner@example.test");
@@ -71,7 +76,9 @@ class AppointmentBackendIntegrationTest {
         staff = saveUser("Test personeli", "staff@example.test");
         vehicle = saveVehicle(owner, "58ABC123");
         otherVehicle = saveVehicle(otherOwner, "58DBC123");
-        time = LocalDateTime.now().plusDays(2).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        time = LocalDate.now().plusDays(2).atTime(10, 0);
+        calendar.publish(UserInfo.from(staff), staff.getId(),
+                new AppointmentCalendar.Period(time.toLocalDate(), time.toLocalTime(), time.plusMinutes(30).toLocalTime()));
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
     }
 
@@ -83,7 +90,9 @@ class AppointmentBackendIntegrationTest {
                 .andExpect(jsonPath("$.plate").value("58ABC123"))
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.requestDescription").value("Yağ bakımı"));
-        Long id = appointments.findAll().getFirst().getId();
+        Appointment saved = appointments.findAll().getFirst();
+        assertThat(saved.getAppointmentDateTime()).isEqualTo(time);
+        Long id = saved.getId();
         mvc.perform(get("/api/appointments").param("ownerId", owner.getId().toString()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/appointments").param("ownerId", owner.getId().toString())
@@ -96,7 +105,7 @@ class AppointmentBackendIntegrationTest {
     }
 
     @Test
-    void invalidDtoPastDateWrongOwnerAndUnalignedTimeAreRejected() throws Exception {
+    void invalidDtoPastDateWrongOwnerAndSubMinuteTimeAreRejected() throws Exception {
         mvc.perform(post("/api/appointments").contentType(APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.ownerId").exists());
         mvc.perform(post("/api/appointments").contentType(APPLICATION_JSON)
@@ -106,8 +115,14 @@ class AppointmentBackendIntegrationTest {
                         .content(createJson(otherOwner.getId(), vehicle.getId(), time)))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/appointments").contentType(APPLICATION_JSON)
-                        .content(createJson(owner.getId(), vehicle.getId(), time.plusMinutes(15))))
+                        .content(createJson(owner.getId(), vehicle.getId(), time.plusSeconds(15))))
                 .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/appointments").contentType(APPLICATION_JSON)
+                        .content(createJson(owner.getId(), vehicle.getId(), time.plusNanos(1))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/appointments").contentType(APPLICATION_JSON)
+                        .content(createJson(owner.getId(), vehicle.getId(), time.plusMinutes(17))))
+                .andExpect(status().isConflict());
         assertThat(appointments.count()).isZero();
     }
 
@@ -124,17 +139,23 @@ class AppointmentBackendIntegrationTest {
     }
 
     @Test
-    void assignmentAndConfirmationUpdateAssignedAndServiceLists() throws Exception {
-        Long id = create(vehicle).id();
+    void legacyAppointmentStillSupportsAssignmentAndConfirmation() throws Exception {
+        Appointment oldAppointment = new Appointment();
+        oldAppointment.setVehicle(vehicle);
+        oldAppointment.setAppointmentDateTime(time.plusMinutes(17));
+        oldAppointment.setRequestDescription("Önceki randevu");
+        Long id = appointments.saveAndFlush(oldAppointment).getId();
+        assertThat(calendar.available()).isEmpty();
         mvc.perform(put("/api/appointments/{id}/status", id).contentType(APPLICATION_JSON)
                         .content("{\"status\":\"CONFIRMED\"}"))
                 .andExpect(status().isConflict());
         mvc.perform(put("/api/appointments/{id}/staff", id).contentType(APPLICATION_JSON)
                         .content("{\"staffId\":" + staff.getId() + "}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.assignedStaffName").value("Test personeli"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.assignedStaffName").doesNotExist());
         mvc.perform(put("/api/appointments/{id}/status", id).contentType(APPLICATION_JSON)
                         .content("{\"status\":\"CONFIRMED\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.assignedStaffName").value("Test personeli"));
         mvc.perform(get("/api/appointments/assigned").param("staffId", staff.getId().toString())
                         .param("status", "CONFIRMED"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));

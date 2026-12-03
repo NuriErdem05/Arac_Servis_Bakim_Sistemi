@@ -23,6 +23,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/auth/change-password").hasRole("PASSWORD_CHANGE")
+                        .requestMatchers(HttpMethod.POST, "/api/auth/profile/password").hasAnyRole("ADMIN", "STAFF", "USER")
+                        .requestMatchers(HttpMethod.POST, "/api/auth/close-account").hasRole("USER")
                         .requestMatchers("/api/users", "/api/users/**",
                                 "/api/vehicles/service/**",
                                 "/api/appointments/service/**",
@@ -32,8 +34,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/appointments/assigned",
                                 "/api/service-records",
                                 "/api/vehicles/{id}/service-records/assigned").hasRole("STAFF")
-                        .requestMatchers(HttpMethod.POST, "/api/vehicles", "/api/appointments")
-                                .hasAnyRole("USER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/appointment-calendar/available").hasAnyRole("ADMIN", "USER")
+                        .requestMatchers("/api/appointment-calendar/**").hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers(HttpMethod.GET, "/api/vehicles/owners").hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers(HttpMethod.POST, "/api/vehicles").hasAnyRole("ADMIN", "STAFF", "USER")
+                        .requestMatchers(HttpMethod.POST, "/api/appointments").hasAnyRole("USER", "ADMIN")
                         .requestMatchers("/api/vehicles/**", "/api/appointments/**").hasRole("USER")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(server -> server.jwt(jwt -> jwt.jwtAuthenticationConverter(accounts)))

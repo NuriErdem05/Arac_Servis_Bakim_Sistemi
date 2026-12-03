@@ -3,6 +3,7 @@ package com.nurierdem.vehicle_service.service;
 import com.nurierdem.vehicle_service.dto.CreateServiceRecordRequest;
 import com.nurierdem.vehicle_service.dto.ServiceRecordResponse;
 import com.nurierdem.vehicle_service.entity.*;
+import com.nurierdem.vehicle_service.enums.ServiceType;
 import com.nurierdem.vehicle_service.enums.UserRole;
 import com.nurierdem.vehicle_service.enums.AppointmentStatus;
 import com.nurierdem.vehicle_service.repository.*;
@@ -50,6 +51,10 @@ public class ServiceRecordService {
     private ServiceRecordResponse createRecord(
             CreateServiceRecordRequest request, boolean requireAssignment) {
         requirePositiveId(request.vehicleId());
+        boolean periodicMaintenance = Boolean.TRUE.equals(request.periodicMaintenance());
+        if (periodicMaintenance && request.serviceType() != ServiceType.MAINTENANCE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Periyodik bakım için işlem türü bakım olmalıdır.");
+        }
         User staff = findUser(request.performedById());
         if (staff.getRole() != UserRole.STAFF) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "İşlem için personel hesabı seçin.");
@@ -67,6 +72,7 @@ public class ServiceRecordService {
         record.setAppointment(appointment);
         record.setPerformedBy(staff);
         record.setServiceType(request.serviceType());
+        record.setPeriodicMaintenance(periodicMaintenance);
         record.setServiceDate(request.serviceDate());
         record.setMileage(request.mileage());
         record.setReplacedParts(request.replacedParts() == null
@@ -207,6 +213,7 @@ public class ServiceRecordService {
                 record.getAppointment() == null ? null : record.getAppointment().getId(),
                 record.getPerformedBy().getId(), record.getPerformedBy().getFullName(),
                 record.getServiceType(), record.getServiceDate(), record.getMileage(),
-                record.getReplacedParts(), record.getDescription(), record.getCost());
+                record.getReplacedParts(), record.getDescription(), record.getCost(),
+                record.getPeriodicMaintenance());
     }
 }

@@ -43,6 +43,8 @@ public record CreateServiceRecordRequest(
                 fraction = 2,
                 message = "Maliyet en fazla 10 tam ve 2 ondalık basamak içerebilir."
         )
-        BigDecimal cost
+        BigDecimal cost,
+
+        Boolean periodicMaintenance
 ) {
 }

@@ -3,6 +3,8 @@ package com.nurierdem.vehicle_service;
 import com.nurierdem.vehicle_service.entity.*;
 import com.nurierdem.vehicle_service.enums.*;
 import com.nurierdem.vehicle_service.repository.*;
+import com.nurierdem.vehicle_service.dto.AuthResponse.UserInfo;
+import com.nurierdem.vehicle_service.service.AppointmentCalendar;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +23,6 @@ import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-// Data scope and business rules with a separate security-chain test.
 @EnabledIfSystemProperty(named = "test.db.url", matches = "jdbc:postgresql://127\\.0\\.0\\.1:.*")
 @Import(BusinessTestAccountScope.class)
 @SpringBootTest(properties = {
@@ -38,6 +39,8 @@ class AdminDataScopeIntegrationTest {
     @Autowired VehicleRepository vehicles;
     @Autowired UserRepository users;
     @Autowired AppointmentRepository appointments;
+    @Autowired AppointmentSlotRepository slots;
+    @Autowired AppointmentCalendar calendar;
     @Autowired ServiceRecordRepository records;
     @Autowired WebApplicationContext context;
     @Autowired JdbcTemplate jdbc;
@@ -47,7 +50,7 @@ class AdminDataScopeIntegrationTest {
 
     @BeforeEach
     void setup() {
-        records.deleteAll(); appointments.deleteAll(); vehicles.deleteAll(); users.deleteAll();
+        records.deleteAll(); appointments.deleteAll(); slots.deleteAll(); vehicles.deleteAll(); users.deleteAll();
         owner = saveUser("Sahip", "owner@example.test");
         otherOwner = saveUser("Diğer sahip", "other@example.test");
         staff = saveUser("Personel", "staff@example.test");
@@ -119,6 +122,8 @@ class AdminDataScopeIntegrationTest {
     @Test
     void adminAppointmentFlowSharesAssignmentCompletionAndDuplicateRules() throws Exception {
         LocalDateTime time = LocalDateTime.now().plusDays(2).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        calendar.publish(UserInfo.from(staff), staff.getId(),
+                new AppointmentCalendar.Period(time.toLocalDate(), time.toLocalTime(), time.plusMinutes(30).toLocalTime()));
         String body = "{\"ownerId\":" + otherOwner.getId() + ",\"vehicleId\":" + second.getId()
                 + ",\"appointmentDateTime\":\"" + time + "\",\"requestDescription\":\"Bakım\"}";
         mvc.perform(post("/api/appointments").contentType(APPLICATION_JSON).content(body))

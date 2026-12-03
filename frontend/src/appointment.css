@@ -1,7 +1,7 @@
-/* Randevu durum etiketleri */
 .appointment-status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border: 1px solid #e4e4dc; border-radius: 6px; font-size: 10px; font-weight: 500; line-height: 1.6; white-space: nowrap; background: #f7f7f2; color: #64645b; }
 .appointment-status::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 
+.status-confirmed,
 .status-completed {
   color: var(--status-completed-text);
   background-color: var(--status-completed-surface);
@@ -9,14 +9,12 @@
 }
 
 .status-pending,
-.status-confirmed,
 .status-cancelled {
   color: var(--status-incomplete-text);
   background-color: var(--status-incomplete-surface);
   border-color: var(--status-incomplete-border);
 }
 
-/* Randevu detayında personel ataması */
 .assignment-form { display: flex; align-items: start; flex-wrap: wrap; gap: 18px; }
 .assignment-form .form-field { flex: 1; min-width: 180px; max-width: 450px; }
 .assignment-form button { margin-top: 24px; }

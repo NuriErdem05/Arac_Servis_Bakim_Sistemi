@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getVehicle, getVehicles, getServiceVehicle, getServiceVehicles } from '../services/vehicleService';
 
-// id yoksa liste, varsa tek araç yüklenir. Yeniden deneme de aynı akışı kullanır.
 export function useVehicles(id, scope = 'owner') {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
