@@ -4,6 +4,7 @@ import Icon from './Icon';
 
 const FIELDS = [
   { name: 'plate', label: 'Plaka', placeholder: 'Örn. 58 ABC 123', autoComplete: 'off', maxLength: 20 },
+  { name: 'registrationNumber', label: 'Ruhsat belge seri numarası', placeholder: 'Örn. AB123456', maxLength: 32 },
   { name: 'brand', label: 'Marka', placeholder: 'Örn. Renault', maxLength: 100 },
   { name: 'model', label: 'Model', placeholder: 'Örn. Clio', maxLength: 100 },
   { name: 'modelYear', label: 'Model yılı', placeholder: 'Örn. 2022', type: 'number', min: 1886, max: new Date().getFullYear() + 1 },
@@ -63,43 +64,56 @@ export default function VehicleForm({ initialVehicle, owners, onSave, cancelHref
     }
   }
 
+  function renderField(field) {
+    const message = fieldErrors[field.name];
+    const id = `vehicle-${field.name}`;
+    const attributes = {
+      id, name: field.name, value: values[field.name], onChange: handleChange,
+      'aria-invalid': Boolean(message),
+      'aria-describedby': message ? `${id}-error` : field.name === 'currentMileage' && editing ? 'mileage-hint' : undefined,
+      required: !field.optional,
+    };
+    return (
+      <div className={`form-field ${field.name === 'currentMileage' ? 'mileage-field' : field.name === 'ownerId' ? 'field-wide' : ''}`} key={field.name}>
+        <label htmlFor={id}>{field.label}{field.optional ? <span className="optional">İsteğe bağlı</span> : <span aria-hidden="true" className="required-mark">*</span>}</label>
+        {field.type === 'select'
+          ? <select {...attributes}>
+            <option value="">{field.placeholder || 'Yakıt türü seçin'}</option>
+            {field.name === 'fuelType' && initialVehicle?.fuelType === 'OTHER' && values.fuelType === 'OTHER' && (
+              <option value="OTHER" disabled hidden>Diğer (mevcut kayıt)</option>
+            )}
+            {(field.options || FUEL_TYPES).map(({ value, label }) => <option value={value} key={value}>{label}</option>)}
+          </select>
+          : <input {...attributes} type={field.type || 'text'} placeholder={field.placeholder} autoComplete={field.autoComplete || 'off'} maxLength={field.maxLength} max={field.max}
+            min={field.name === 'currentMileage' ? initialVehicle?.currentMileage ?? 0 : field.min} step={field.type === 'number' ? 1 : undefined} />}
+        {field.name === 'currentMileage' && editing && <small className="field-hint" id="mileage-hint">Kayıtlı kilometre: {formatNumber(initialVehicle.currentMileage)} km. Bu değer azaltılamaz.</small>}
+        {message && <small className="field-error" id={`${id}-error`}>{message}</small>}
+      </div>
+    );
+  }
+
+  const identity = ['plate', 'registrationNumber', 'ownerId'];
   return (
     <form className="vehicle-form" onSubmit={handleSubmit} noValidate>
-      <div className="form-section-heading"><h2>Araç bilgileri</h2><p>Plaka, marka ve model bilgilerini ruhsatınıza göre girin.</p></div>
       {error && <div className="form-error" role="alert" ref={errorSummary} tabIndex={-1}><Icon name="info" /><span>{error}</span></div>}
-      <fieldset disabled={saving} className="form-grid">
-        <legend className="sr-only">Araç bilgileri</legend>
-        {fields.map((field) => {
-          const message = fieldErrors[field.name];
-          const id = `vehicle-${field.name}`;
-          const attributes = {
-            id, name: field.name, value: values[field.name], onChange: handleChange,
-            'aria-invalid': Boolean(message),
-            'aria-describedby': message ? `${id}-error` : field.name === 'currentMileage' && editing ? 'mileage-hint' : undefined,
-            required: !field.optional,
-          };
-          return (
-            <div className={`form-field ${field.name === 'currentMileage' ? 'mileage-field' : ''}`} key={field.name}>
-              <label htmlFor={id}>{field.label}{field.optional ? <span className="optional">İsteğe bağlı</span> : <span aria-hidden="true" className="required-mark">*</span>}</label>
-              {field.type === 'select'
-                ? <select {...attributes}>
-                  <option value="">{field.placeholder || 'Yakıt türü seçin'}</option>
-                  {field.name === 'fuelType' && initialVehicle?.fuelType === 'OTHER' && values.fuelType === 'OTHER' && (
-                    <option value="OTHER" disabled hidden>Diğer (mevcut kayıt)</option>
-                  )}
-                  {(field.options || FUEL_TYPES).map(({ value, label }) => <option value={value} key={value}>{label}</option>)}
-                </select>
-                : <input {...attributes} type={field.type || 'text'} placeholder={field.placeholder} autoComplete={field.autoComplete || 'off'} maxLength={field.maxLength} max={field.max}
-                  min={field.name === 'currentMileage' ? initialVehicle?.currentMileage ?? 0 : field.min} step={field.type === 'number' ? 1 : undefined} />}
-              {field.name === 'currentMileage' && editing && <small className="field-hint" id="mileage-hint">Kayıtlı kilometre: {formatNumber(initialVehicle.currentMileage)} km. Bu değer azaltılamaz.</small>}
-              {message && <small className="field-error" id={`${id}-error`}>{message}</small>}
-            </div>
-          );
-        })}
-      </fieldset>
+      <section className="form-band">
+        <div><h2>Kayıt bilgileri</h2>
+          <p>{editing ? initialVehicle.plate : 'Plakayı ve belge seri numarasını ruhsata göre girin.'}</p></div>
+        <fieldset disabled={saving} className="form-grid">
+          <legend className="sr-only">Kayıt bilgileri</legend>
+          {fields.filter((field) => identity.includes(field.name)).map(renderField)}
+        </fieldset>
+      </section>
+      <section className="form-band">
+        <div><h2>Teknik bilgiler</h2><p>Kilometreyi aracın göstergesindeki güncel değere göre yazın.</p></div>
+        <fieldset disabled={saving} className="form-grid">
+          <legend className="sr-only">Teknik bilgiler</legend>
+          {fields.filter((field) => !identity.includes(field.name)).map(renderField)}
+        </fieldset>
+      </section>
       <div className="form-footer"><span className="required-note">* Zorunlu alanlar</span><div className="button-row">
-        <a className="button button-secondary" href={cancelHref} aria-disabled={saving} onClick={(event) => { if (saving) event.preventDefault(); }}>Vazgeç</a>
-        <button className="button button-primary" type="submit" disabled={saving}>{saving ? <span className="spinner" /> : <Icon name="check" size={18} />}{saving ? 'Kaydediliyor…' : editing ? 'Değişiklikleri kaydet' : 'Aracı kaydet'}</button>
+        <a className="button button-secondary" href={cancelHref}>Vazgeç</a>
+        <button className="button button-primary action-button" type="submit" disabled={saving}>{saving ? <span className="spinner" /> : <Icon name="check" size={18} />}{saving ? 'Kaydediliyor…' : editing ? 'Değişiklikleri kaydet' : 'Aracı kaydet'}</button>
       </div></div>
     </form>
   );

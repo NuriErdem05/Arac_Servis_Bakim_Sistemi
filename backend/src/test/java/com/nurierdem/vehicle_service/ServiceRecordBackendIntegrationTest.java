@@ -84,13 +84,13 @@ class ServiceRecordBackendIntegrationTest {
                 new AppointmentCalendar.Period(time.toLocalDate(), time.toLocalTime(), time.plusMinutes(30).toLocalTime()));
         appointmentId = appointmentService.createAppointment(new CreateAppointmentRequest(
                 owner.getId(), vehicle.getId(), time, "Bakım")).id();
-        appointmentService.assignStaff(appointmentId, new AssignAppointmentStaffRequest(staff.getId()));
         appointmentService.updateStatus(appointmentId, new UpdateAppointmentStatusRequest(AppointmentStatus.CONFIRMED));
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
     }
 
     @Test
     void createCompletesAppointmentUpdatesMileageAndReturnsExactHistory() throws Exception {
+        setAppointmentDateToday();
         mvc.perform(post("/api/service-records").contentType(APPLICATION_JSON).content(json(
                         vehicle.getId(), appointmentId, staff.getId(), LocalDate.now(), 46000, "1250.75")))
                 .andExpect(status().isCreated())
@@ -205,6 +205,7 @@ class ServiceRecordBackendIntegrationTest {
 
     @Test
     void duplicateAppointmentRecordIs409WithoutChangingMileage() throws Exception {
+        setAppointmentDateToday();
         service.createServiceRecord(request(appointmentId, LocalDate.now(), 46000));
         mvc.perform(post("/api/service-records").contentType(APPLICATION_JSON).content(json(
                         vehicle.getId(), appointmentId, staff.getId(), LocalDate.now(), 47000, "100")))
@@ -269,6 +270,7 @@ class ServiceRecordBackendIntegrationTest {
 
     @Test
     void validationAndTodaysMileageDecreaseLeaveDatabaseUnchanged() throws Exception {
+        setAppointmentDateToday();
         mvc.perform(post("/api/service-records").contentType(APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.vehicleId").exists());
         mvc.perform(post("/api/service-records").contentType(APPLICATION_JSON).content(json(
@@ -283,12 +285,16 @@ class ServiceRecordBackendIntegrationTest {
         mvc.perform(post("/api/service-records").contentType(APPLICATION_JSON).content(json(
                         vehicle.getId(), appointmentId, staff.getId(), LocalDate.now(), -1, "100")))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.mileage").exists());
+        mvc.perform(post("/api/service-records").contentType(APPLICATION_JSON).content(json(
+                        vehicle.getId(), appointmentId, staff.getId(), LocalDate.now().minusDays(1), 46000, "100")))
+                .andExpect(status().isBadRequest());
         assertThat(records.count()).isZero();
         assertThat(appointments.findById(appointmentId).orElseThrow().getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
     }
 
     @Test
     void databaseFailureRollsBackInsertedRecordMileageAndAppointment() throws Exception {
+        setAppointmentDateToday();
         jdbc.execute("alter table vehicles add constraint test_reject_service_mileage check (current_mileage <> 46000)");
         try {
             mvc.perform(post("/api/service-records").contentType(APPLICATION_JSON).content(json(
@@ -304,6 +310,7 @@ class ServiceRecordBackendIntegrationTest {
 
     @Test
     void simultaneousDuplicateRecordCreatesOnlyOne() throws Exception {
+        setAppointmentDateToday();
         ExecutorService executor = Executors.newFixedThreadPool(2);
         CountDownLatch start = new CountDownLatch(1);
         try {
@@ -327,6 +334,7 @@ class ServiceRecordBackendIntegrationTest {
 
     @Test
     void simultaneousVehicleEditCannotOverwriteServiceMileageWithLowerValue() throws Exception {
+        setAppointmentDateToday();
         ExecutorService executor = Executors.newFixedThreadPool(2);
         CountDownLatch start = new CountDownLatch(1);
         try {
@@ -339,7 +347,7 @@ class ServiceRecordBackendIntegrationTest {
                 start.await();
                 try {
                     vehicleService.updateVehicle(vehicle.getId(), owner.getId(), new UpdateVehicleRequest(
-                            "58ABC123", "Renault", "Clio Touch", 2022, FuelType.GASOLINE, "1.0", 45500));
+                            "58ABC123", "Renault", "Clio Touch", 2022, FuelType.GASOLINE, "1.0", 45500, "AB123456"));
                     return 200;
                 } catch (ResponseStatusException error) { return error.getStatusCode().value(); }
             });
@@ -364,20 +372,49 @@ class ServiceRecordBackendIntegrationTest {
     }
 
     @Test
-    void unlinkedRecordStillRequiresConfirmedAssignmentAndDoesNotCompleteAppointment() throws Exception {
+    void walkInNeedsNoAppointmentAndLegacyAcceptedAppointmentsCanStillComplete() throws Exception {
         mvc.perform(post("/api/service-records").contentType(APPLICATION_JSON).content(json(
                         vehicle.getId(), null, otherStaff.getId(), LocalDate.now(), 46000, "100")))
-                .andExpect(status().isForbidden());
-        Appointment saved = appointments.findById(appointmentId).orElseThrow();
-        saved.setStatus(AppointmentStatus.PENDING);
-        appointments.saveAndFlush(saved);
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.appointmentId").isEmpty());
+        assertThat(appointments.findById(appointmentId).orElseThrow().getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
+        setAppointmentDateToday();
+        Appointment legacy = appointments.findById(appointmentId).orElseThrow();
+        legacy.setStatus(AppointmentStatus.ARRIVED);
+        legacy.setArrivedAt(legacy.getAppointmentDateTime());
+        appointments.saveAndFlush(legacy);
+        mvc.perform(get("/api/appointments/service/{id}", appointmentId))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
         mvc.perform(post("/api/service-records").contentType(APPLICATION_JSON).content(json(
                         vehicle.getId(), null, staff.getId(), LocalDate.now(), 46000, "100")))
-                .andExpect(status().isForbidden());
-        appointmentService.updateStatus(appointmentId, new UpdateAppointmentStatusRequest(AppointmentStatus.CONFIRMED));
-        ServiceRecordResponse response = service.createServiceRecord(request(null, LocalDate.now(), 46000));
-        assertThat(response.appointmentId()).isNull();
-        assertThat(appointments.findById(appointmentId).orElseThrow().getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/service-records").contentType(APPLICATION_JSON).content(json(
+                        vehicle.getId(), appointmentId, staff.getId(), LocalDate.now(), 46000, "100")))
+                .andExpect(status().isCreated());
+        assertThat(appointments.findById(appointmentId).orElseThrow().getStatus()).isEqualTo(AppointmentStatus.COMPLETED);
+    }
+
+    @Test
+    void futureAppointmentCannotProduceServiceRecord() throws Exception {
+        mvc.perform(post("/api/service-records").contentType(APPLICATION_JSON).content(json(
+                        vehicle.getId(), appointmentId, staff.getId(), LocalDate.now(), 46000, "100")))
+                .andExpect(status().isConflict());
+        assertThat(records.count()).isZero();
+        assertThat(vehicles.findById(vehicle.getId()).orElseThrow().getCurrentMileage()).isEqualTo(45000);
+    }
+
+    @Test
+    void correctionRecalculatesCurrentMileageWithoutDroppingManualMileage() {
+        ServiceRecordResponse record = service.createServiceRecord(request(null, LocalDate.now(), 48000));
+        service.updateRecord(record.id(), request(null, LocalDate.now(), 44000), UserInfo.from(staff));
+        assertThat(vehicles.findById(vehicle.getId()).orElseThrow().getCurrentMileage()).isEqualTo(45000);
+        assertThat(records.findById(record.id()).orElseThrow().getMileage()).isEqualTo(44000);
+    }
+
+    private void setAppointmentDateToday() {
+        Appointment appointment = appointments.findById(appointmentId).orElseThrow();
+        appointment.setAppointmentDateTime(LocalDateTime.now().withSecond(0).withNano(0));
+        appointment.setSlot(null);
+        appointments.saveAndFlush(appointment);
     }
 
     private CreateServiceRecordRequest request(Long appointment, LocalDate date, Integer mileage) {

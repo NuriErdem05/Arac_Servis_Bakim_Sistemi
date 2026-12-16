@@ -1,10 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
+import { DayPicker } from '../components/Workspace';
 import AsyncState from '../components/AsyncState';
+import ActionButton from '../components/ActionButton';
 import EntryForm from '../components/EntryForm';
 import PageHeading from '../components/PageHeading';
 import { useResource } from '../hooks/useResource';
 import { getCalendarSlots, getCalendarStaff, publishCalendarSlots, timeRange, withdrawCalendarSlot } from '../services/calendarService';
-import { accountLabel } from '../utils/account';
+import { staffOptions } from '../utils/account';
 import { formatDate, localDate } from '../utils/appointment';
 
 const times = Array.from({ length: 19 }, (_, index) => {
@@ -25,6 +27,9 @@ function validatePeriod({ day, start, end }) {
 function StaffCalendar({ staffId }) {
   const loadSlots = useCallback((signal) => getCalendarSlots(staffId, signal), [staffId]);
   const { data: slots, loading, error, retry } = useResource(loadSlots);
+  const [day, setDay] = useState('');
+  const date = day || slots?.[0]?.start.slice(0, 10) || localDate();
+  const rows = (slots || []).filter((slot) => slot.start.startsWith(date)).sort((a, b) => a.start.localeCompare(b.start));
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState('');
   const [removing, setRemoving] = useState(false);
@@ -34,6 +39,7 @@ function StaffCalendar({ staffId }) {
     setNotice('');
     setFailure('');
     await publishCalendarSlots(staffId, period);
+    setDay(period.day);
     setNotice('Randevu saatleri açıldı.');
     retry();
   }
@@ -57,7 +63,7 @@ function StaffCalendar({ staffId }) {
   }
 
   return (
-    <>
+    <div className="split-layout calendar-layout">
       <EntryForm
         initialValues={{ day: '', start: '', end: '' }}
         fields={[
@@ -67,44 +73,38 @@ function StaffCalendar({ staffId }) {
         ]}
         validate={validatePeriod}
         onSave={publish}
-        cancelHref="#/appointments"
         submitLabel="Saatleri aç"
       >
         <h2>Randevu saatlerini aç</h2>
-        <p>Seçtiğin aralık 30 dakikalık randevulara ayrılır. Mola için sabah ve öğleden sonra saatlerini ayrı açabilirsin.</p>
+        <p>Her yarım saatlik dilim için bir araç kabul edilir.</p>
       </EntryForm>
-      <section className="detail-panel">
-        <h2>Planlanan saatler</h2>
+      <section>
+        <div className="spread"><h2>Planlanan saatler</h2><DayPicker value={date} onChange={setDay} /></div>
         {notice && <p className="success-notice" role="status">{notice}</p>}
         {failure && <p className="form-error" role="alert">{failure}</p>}
         {loading || error ? <AsyncState loading={loading} error={error} retry={retry} />
-          : slots.length ? (
+          : rows.length ? (
             <div className="table-scroll" role="region" aria-label="Planlanan randevu saatleri" tabIndex={0}>
               <table className="data-table">
-                <thead><tr><th>Tarih</th><th>Saat</th><th>Durum</th><th>İşlem</th></tr></thead>
+                <thead><tr><th>Saat</th><th>Durum</th><th>İşlem</th></tr></thead>
                 <tbody>
-                  {slots.map((slot) => (
+                  {rows.map((slot) => (
                     <tr key={slot.id}>
-                      <td>{formatDate(slot.start.slice(0, 10))}</td>
                       <td>{timeRange(slot)}</td>
-                      <td>{slot.busy ? 'Dolu' : 'Boş'}</td>
+                      <td><span className={slot.busy ? 'state' : 'state ready'}>{slot.busy ? 'Dolu' : 'Boş'}</span></td>
                       <td>{slot.busy ? '—' : (
-                        <button
-                          type="button"
-                          className="button button-secondary"
-                          disabled={removing}
+                        <ActionButton icon="close" disabled={removing}
                           aria-label={`${formatDate(slot.start, true)} randevu saatini kapat`}
-                          onClick={() => withdraw(slot.id)}
-                        >Saati kapat</button>
+                          onClick={() => withdraw(slot.id)}>Saati kapat</ActionButton>
                       )}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          ) : <p>Bu personelin açık randevu saati yok.</p>}
+          ) : <p>Bu gün için planlanan saat yok.</p>}
       </section>
-    </>
+    </div>
   );
 }
 
@@ -115,21 +115,14 @@ export default function AppointmentCalendarPage({ user }) {
 
   return (
     <section className="page-content form-page">
-      <PageHeading title="Randevu takvimi" description="Randevu alınabilecek günleri ve saatleri belirleyin." />
-      {loading || error ? <AsyncState loading={loading} error={error} retry={retry} />
-        : staffId ? (
-          <>
-            {user.role === 'ADMIN' && (
-              <div className="detail-panel form-field">
-                <label htmlFor="calendar-staff">Personel</label>
-                <select id="calendar-staff" value={staffId} onChange={(event) => setSelection(event.target.value)}>
-                  {team.map((staff) => <option key={staff.id} value={staff.id}>{accountLabel(staff.name, staff.accountNumber)}</option>)}
-                </select>
-              </div>
-            )}
-            <StaffCalendar key={staffId} staffId={staffId} />
-          </>
-        ) : <div className="empty-state"><h2>Aktif personel bulunamadı</h2></div>}
+      <PageHeading title="Randevu takvimi">
+        {staffId && user.role === 'ADMIN' && <select aria-label="Kapasiteyi açan personel" id="calendar-staff"
+          value={staffId} onChange={(event) => setSelection(event.target.value)}>
+          {staffOptions(team).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+        </select>}
+      </PageHeading>
+      {loading || error ? <AsyncState loading={loading} error={error} retry={retry} /> :
+        staffId ? <StaffCalendar key={staffId} staffId={staffId} /> : <div className="empty-state"><h2>Aktif personel bulunamadı</h2></div>}
     </section>
   );
 }

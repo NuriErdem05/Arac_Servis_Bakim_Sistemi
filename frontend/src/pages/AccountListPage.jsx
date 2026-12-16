@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
+import { Initials, MoreActions, SearchBox, Tabs } from '../components/Workspace';
 import AsyncState from '../components/AsyncState';
 import ConfirmDialog from '../components/ConfirmDialog';
+import ActionButton from '../components/ActionButton';
 import Icon from '../components/Icon';
 import PageHeading from '../components/PageHeading';
 import TemporaryPasswordPanel from '../components/TemporaryPasswordPanel';
@@ -20,6 +22,11 @@ function passwordStatus(account) {
 
 export default function AccountListPage() {
   const { data, loading, error, retry } = useResource(getAccounts);
+  const [role, setRole] = useState('');
+  const [query, setQuery] = useState('');
+  const rows = (data || []).filter((item) => (!role || item.role === role) &&
+    (item.fullName.toLocaleLowerCase('tr-TR').includes(query.trim().toLocaleLowerCase('tr-TR'))
+      || item.email.toLowerCase().includes(query.trim().toLowerCase())));
   const [temporary, setTemporary] = useState(null);
   const [requestError, setRequestError] = useState('');
   const [notice, setNotice] = useState('');
@@ -75,40 +82,45 @@ export default function AccountListPage() {
 
   return (
     <section className="page-content">
-      <PageHeading eyebrow={null} title="Hesaplar">
-        <a className="button button-primary" href="#/accounts/new"><Icon name="plus" size={18} />Yeni hesap</a>
+      <PageHeading title="Hesaplar">
+        <ActionButton tone="primary" icon="plus" href="#/accounts/new">Yeni hesap</ActionButton>
       </PageHeading>
       {requestError && <p className="account-error" role="alert">{requestError}</p>}
       {notice && <div className="success-notice" role="status"><Icon name="check" />{notice}</div>}
       {temporary && <TemporaryPasswordPanel key={temporary.user.id} account={temporary} onDismiss={() => setTemporary(null)} />}
+      <div className="account-filters">
+        <Tabs options={[[ '', 'Tümü'], ['ADMIN', 'Yöneticiler'], ['STAFF', 'Personel'], ['USER', 'Müşteriler']]}
+          label="Hesap türü" value={role} onChange={setRole} />
+        <SearchBox label="Ad veya e-posta ara" value={query} onChange={setQuery} />
+      </div>
       {loading || error ? <AsyncState loading={loading} error={error} retry={retry} /> : (
-        data.length ? (
-          <div className="records-panel">
-            <div className="table-scroll" tabIndex={0} aria-label="Hesap listesi">
-              <table className="data-table account-table">
+        rows.length ? (
+          <div className="directory">
+            <div>
+              <table className="account-list">
                 <caption className="sr-only">Hesap listesi</caption>
                 <thead><tr><th scope="col">Hesap no</th><th scope="col">Ad soyad</th><th scope="col">E-posta</th><th scope="col">Rol</th><th scope="col">Durum</th><th scope="col">İşlem</th></tr></thead>
                 <tbody>
-                  {data.map((account) => (
+                  {rows.map((account) => (
                     <tr key={account.id}>
                       <td>{account.accountNumber || '—'}</td>
-                      <td>{account.fullName}</td>
+                      <td><Initials name={account.fullName} />{account.fullName}</td>
                       <td>{account.email}</td>
                       <td>{account.role === 'USER' ? 'Müşteri' : ROLE_LABELS[account.role]}</td>
-                      <td>{passwordStatus(account)}</td>
+                      <td><span className={passwordStatus(account) === 'Hazır' ? 'state ready' : 'state waiting'}>{passwordStatus(account)}</span></td>
                       <td>
                         {account.role === 'ADMIN' ? <span className="account-no-action" aria-label="İşlem yok">—</span> : (
-                          <div className="button-row account-actions">
+                          <MoreActions label={account.fullName + ' işlemleri'} disabled={actionsDisabled}>
                             {canSetTemporaryPassword(account) && (
-                              <button className="button button-secondary" type="button" onClick={() => requestRenew(account)} disabled={actionsDisabled}>
+                              <ActionButton icon="lock" onClick={() => requestRenew(account)} disabled={actionsDisabled}>
                                 {isPending('renew', account.id) ? 'Oluşturuluyor…' : account.mustChangePassword ? 'Geçici şifreyi yenile' : 'Geçici şifre oluştur'}
-                              </button>
+                              </ActionButton>
                             )}
-                            <button className="button account-delete-button" type="button" onClick={() => setConfirmation({ action: 'delete', account })} disabled={actionsDisabled}
-                              aria-label={account.fullName + ' hesabını sil'}>
+                            <ActionButton tone="danger" icon="trash" onClick={() => setConfirmation({ action: 'delete', account })}
+                              disabled={actionsDisabled} aria-label={account.fullName + ' hesabını sil'}>
                               {isPending('delete', account.id) ? 'Siliniyor…' : 'Hesabı sil'}
-                            </button>
-                          </div>
+                            </ActionButton>
+                          </MoreActions>
                         )}
                       </td>
                     </tr>

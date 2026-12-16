@@ -65,7 +65,7 @@ public class AppointmentCalendar {
     public List<Slot> calendar(UserInfo operator, Long staffId) {
         requireCalendarAccess(operator, staffId);
         return slots.findAllByStaff_IdAndPublishedTrueAndStartsAtAfterOrderByStartsAt(staffId, LocalDateTime.now())
-                .stream().map(slot -> view(slot, slots.occupied(slot.getId()))).toList();
+                .stream().map(slot -> view(slot, slots.occupied(slot.getId()) || !slots.hasCapacity(slot.getId()))).toList();
     }
 
     @Transactional
@@ -110,7 +110,7 @@ public class AppointmentCalendar {
         AppointmentSlot slot = slots.findById(slotId)
                 .filter(item -> item.isPublished() && item.getStaff().getId().equals(staffId))
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Randevu saati bulunamadı."));
-        if (slots.occupied(slotId)) {
+        if (slots.occupied(slotId) || !slots.hasCapacity(slotId)) {
             throw new ResponseStatusException(CONFLICT, "Randevu alınmış saat kapatılamaz.");
         }
         slot.setPublished(false);

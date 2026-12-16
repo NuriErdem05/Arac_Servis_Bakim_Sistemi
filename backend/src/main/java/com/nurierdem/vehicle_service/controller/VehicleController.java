@@ -5,6 +5,7 @@ import com.nurierdem.vehicle_service.dto.MaintenancePlanResponse;
 import com.nurierdem.vehicle_service.dto.UpdateVehicleRequest;
 import com.nurierdem.vehicle_service.dto.VehicleOwnerResponse;
 import com.nurierdem.vehicle_service.dto.VehicleResponse;
+import com.nurierdem.vehicle_service.enums.UserRole;
 import com.nurierdem.vehicle_service.security.AccountAccess;
 import com.nurierdem.vehicle_service.service.VehicleService;
 import com.nurierdem.vehicle_service.service.MaintenancePlanService;
@@ -49,11 +50,24 @@ public class VehicleController {
 
     @GetMapping("/service")
     public List<VehicleResponse> getServiceVehicles() {
+        var operator = access.current().user();
+        if (operator.role() == UserRole.STAFF) {
+            return vehicleService.getStaffVehicles(operator.id());
+        }
         return vehicleService.getServiceVehicles();
+    }
+
+    @GetMapping("/service/lookup")
+    public VehicleResponse lookupServiceVehicle(@RequestParam String plate) {
+        return vehicleService.lookupServiceVehicle(plate);
     }
 
     @GetMapping("/service/{id}")
     public VehicleResponse getServiceVehicle(@PathVariable("id") Long id) {
+        var operator = access.current().user();
+        if (operator.role() == UserRole.STAFF) {
+            return vehicleService.getStaffVehicle(id, operator.id());
+        }
         return vehicleService.getServiceVehicle(id);
     }
 

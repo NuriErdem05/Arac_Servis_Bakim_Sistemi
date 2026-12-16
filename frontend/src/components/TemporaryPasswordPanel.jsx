@@ -1,6 +1,12 @@
 import { useState } from 'react';
+import { Facts } from './Workspace';
+import Icon from './Icon';
+import { ROLE_LABELS } from '../utils/access';
+import ActionButton from './ActionButton';
 
 export default function TemporaryPasswordPanel({ account, onDismiss }) {
+  const [show, setShow] = useState(false);
+  const { user } = account;
   const [copied, setCopied] = useState('');
 
   async function copyPassword() {
@@ -13,21 +19,27 @@ export default function TemporaryPasswordPanel({ account, onDismiss }) {
     }
   }
 
-  return (
-    <section className="detail-panel temporary-password-panel" aria-labelledby="temporary-password-title">
+  return <section className="split-layout temp-pass" aria-labelledby="temporary-password-title">
+    <div>
+      <p className="ready"><Icon name="check" /> Geçici şifre oluşturuldu</p>
+      <h2>{user.fullName}</h2>
+      <p>{user.email}</p>
+      <Facts rows={[['Hesap no', user.accountNumber], ['Rol', ROLE_LABELS[user.role]]]} />
+    </div>
+    <div>
       <h2 id="temporary-password-title">Geçici şifre</h2>
-      <p>{account.user.fullName} · {account.user.email}</p>
-      {account.user.accountNumber && <p>Hesap numarası {account.user.accountNumber}</p>}
       <p>Bu şifreyi hesap sahibine iletin. İlk girişte kendi şifresini belirlemesi gerekecek.</p>
-      <div className="form-field">
-        <label htmlFor="temporary-password">Geçici şifre</label>
-        <input id="temporary-password" readOnly value={account.temporaryPassword} autoComplete="off" spellCheck={false} />
-      </div>
-      <div className="button-row">
-        <button type="button" className="button button-primary" onClick={copyPassword}>Şifreyi kopyala</button>
-        <button type="button" className="button button-secondary" onClick={onDismiss}>Tamam</button>
+      <div className="form-field login-password">
+        <input id="temporary-password" aria-label="Geçici şifre" type={show ? 'text' : 'password'}
+          readOnly value={account.temporaryPassword} autoComplete="off" spellCheck={false} />
+        <button className="login-password-toggle" type="button" onClick={() => setShow(!show)}
+          aria-label={show ? 'Şifreyi gizle' : 'Şifreyi göster'}><Icon name={show ? 'eye-off' : 'eye'} /></button>
       </div>
       {copied && <p role="status">{copied}</p>}
-    </section>
-  );
+      <div className="button-row inline-actions">
+        <ActionButton tone="primary" icon="copy" onClick={copyPassword}>Şifreyi kopyala</ActionButton>
+        <ActionButton icon="check" onClick={onDismiss}>Tamam</ActionButton>
+      </div>
+    </div>
+  </section>;
 }

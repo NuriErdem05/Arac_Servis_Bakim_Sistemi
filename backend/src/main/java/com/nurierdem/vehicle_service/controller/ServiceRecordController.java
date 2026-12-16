@@ -32,7 +32,17 @@ public class ServiceRecordController {
 
     @GetMapping("/service-records/service")
     public List<ServiceRecordResponse> getServiceRecords() {
-        return serviceRecordService.getAllServiceRecords();
+        return serviceRecordService.getAllServiceRecords(access.current().user());
+    }
+
+    @GetMapping("/service-records/service/{id}")
+    public ServiceRecordResponse getRecord(@PathVariable Long id) {
+        return serviceRecordService.getRecord(id, access.current().user());
+    }
+
+    @PutMapping("/service-records/service/{id}")
+    public ServiceRecordResponse updateRecord(@PathVariable Long id, @Valid @RequestBody CreateServiceRecordRequest request) {
+        return serviceRecordService.updateRecord(id, request, access.current().user());
     }
 
     @PostMapping("/service-records/service")

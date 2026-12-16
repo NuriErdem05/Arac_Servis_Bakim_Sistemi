@@ -58,8 +58,8 @@ export default function LoginPage({ onLogin, notice, restoring, restoreError, on
             </button>
           </div>
           <button type="submit" className="login-submit" disabled={busy}>
-            {busy ? 'Giriş yapılıyor…' : 'Giriş yap'}
             {busy ? <span className="spinner" aria-hidden="true" /> : <Icon name="arrow" size={20} />}
+            {busy ? 'Giriş yapılıyor…' : 'Giriş yap'}
           </button>
         </form>
       )}

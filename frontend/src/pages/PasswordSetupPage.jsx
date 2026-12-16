@@ -67,7 +67,7 @@ export default function PasswordSetupPage({ registration = false, onSubmit, onLo
         <input className="login-input" id="new-password-confirmation" name="confirmation"
           type={showPassword ? 'text' : 'password'} autoComplete="new-password" maxLength={MAX_PASSWORD_BYTES} disabled={busy} required />
         <button type="submit" className="login-submit" disabled={busy}>
-          {busy ? 'Kaydediliyor…' : action}
+          <Icon name="arrow" />{busy ? 'Kaydediliyor…' : action}
         </button>
       </form>
       <p className="auth-links">

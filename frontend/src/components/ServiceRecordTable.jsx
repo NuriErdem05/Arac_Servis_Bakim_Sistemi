@@ -1,6 +1,17 @@
-import { formatDate, formatMoney, serviceRecordLabel } from '../utils/service';
+import { formatMoney, serviceRecordLabel } from '../utils/service';
 import { formatNumber } from '../utils/vehicle';
+import { displayDay } from '../utils/appointment';
+import Icon from './Icon';
 
-export default function ServiceRecordTable({ rows, vehicleBasePath = '/service/vehicles', showDetails = true }) {
-  return <div className="table-scroll" role="region" aria-label="Servis kayıtları" tabIndex={0}><table className="data-table service-record-table"><caption className="sr-only">Bakım ve onarım kayıtları</caption><thead><tr><th scope="col">Tarih</th><th scope="col">Plaka</th><th scope="col">İşlem</th><th scope="col">Kilometre</th><th scope="col">Personel</th><th scope="col">Maliyet</th>{showDetails && <th scope="col">Detay</th>}</tr></thead><tbody>{rows.map((item) => <tr key={item.id}><td><time dateTime={item.serviceDate}>{formatDate(item.serviceDate)}</time></td><th scope="row">{vehicleBasePath ? <a className="table-link plate-text" href={'#' + vehicleBasePath + '/' + item.vehicleId}>{item.plate}</a> : <span className="plate-text">{item.plate}</span>}</th><td>{serviceRecordLabel(item)}</td><td>{formatNumber(item.mileage)} km</td><td>{item.performedByName || 'Belirtilmedi'}</td><td className="amount-cell">{formatMoney(item.cost)}</td>{showDetails && <td><a className="table-link" href={'#/service-records/' + item.id} aria-label={`${item.plate} servis kaydını aç`}>Görüntüle</a></td>}</tr>)}</tbody></table></div>;
+export default function ServiceRecordTable({ rows, showDetails = true }) {
+  const Row = showDetails ? 'a' : 'div';
+  return <div className="history-flow">
+    {rows.map((item) => <Row className="event" key={item.id} href={showDetails ? '#/service-records/' + item.id : undefined}>
+      <time dateTime={item.serviceDate}>{displayDay(item.serviceDate, 'medium')}</time>
+      <span className="event-task">{serviceRecordLabel(item)}<small>{item.description}</small></span>
+      <span>{formatNumber(item.mileage)} km<small>{item.performedByName || 'Belirtilmedi'}</small></span>
+      <strong>{formatMoney(item.cost)}</strong>
+      {showDetails && <Icon name="next" size={16} />}
+    </Row>)}
+  </div>;
 }

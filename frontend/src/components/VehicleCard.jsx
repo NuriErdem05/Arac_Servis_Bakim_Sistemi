@@ -5,7 +5,7 @@ export default function VehicleCard({ vehicle, basePath = '/vehicles' }) {
 
   return (
     <>
-      <a className="plate-text grouped-plate" href={detail}>{vehicle.plate}</a>
+      <span className="plate-text grouped-plate">{vehicle.plate}</span>
       <div className="grouped-primary">
         <strong>{vehicle.brand} {vehicle.model}</strong>
         <small>{vehicle.engineInfo || 'Motor bilgisi belirtilmedi'}</small>
@@ -14,7 +14,6 @@ export default function VehicleCard({ vehicle, basePath = '/vehicles' }) {
       <span className="grouped-mileage">{formatNumber(vehicle.currentMileage)} km</span>
       <div className="grouped-actions">
         <a className="grouped-link" href={detail} aria-label={`${vehicle.plate} detaylarını gör`}>Detay</a>
-        <a className="grouped-link" href={detail + '/edit'} aria-label={`${vehicle.plate} aracını düzenle`}>Düzenle</a>
       </div>
     </>
   );

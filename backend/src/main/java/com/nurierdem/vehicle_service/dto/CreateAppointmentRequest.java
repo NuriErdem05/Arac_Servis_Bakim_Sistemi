@@ -21,10 +21,11 @@ public record CreateAppointmentRequest(
         String requestDescription,
 
         @Positive(message = "Randevu saatini seçin.")
-        Long slotId
+        Long slotId,
+        Boolean confirmed
 ) {
     public CreateAppointmentRequest(Long ownerId, Long vehicleId, LocalDateTime appointmentDateTime,
                                     String requestDescription) {
-        this(ownerId, vehicleId, appointmentDateTime, requestDescription, null);
+        this(ownerId, vehicleId, appointmentDateTime, requestDescription, null, null);
     }
 }

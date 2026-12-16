@@ -37,6 +37,10 @@ export async function getVehicleOwners(signal) {
   return data;
 }
 
+export function lookupServiceVehicle(plate) {
+  return apiRequest('/vehicles/service/lookup?' + new URLSearchParams({ plate }));
+}
+
 export function createVehicle(vehicle, ownerId = getOwnerId()) {
   return apiRequest('/vehicles', {
     method: 'POST',

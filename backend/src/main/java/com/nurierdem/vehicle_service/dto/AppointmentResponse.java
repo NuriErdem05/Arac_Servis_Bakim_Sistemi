@@ -14,6 +14,9 @@ public record AppointmentResponse(
         Long assignedStaffId,
         String assignedStaffName,
         String assignedStaffNumber,
-        Long slotId
+        Long slotId,
+        Long ownerId,
+        LocalDateTime arrivedAt,
+        boolean noShow
 ) {
 }

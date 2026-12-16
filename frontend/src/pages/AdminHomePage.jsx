@@ -1,3 +1,4 @@
+import { Tabs } from '../components/Workspace';
 import Icon from '../components/Icon';
 import { useEffect, useState } from 'react';
 import { getDashboardData } from '../services/dashboardService';
@@ -18,47 +19,32 @@ export default function AdminHomePage() {
   }, []);
   const active = (data?.appointments || []).filter((item) => ['PENDING', 'CONFIRMED'].includes(item.status));
   const today = active.filter((item) => new Date(item.appointmentDateTime).toDateString() === now.toDateString());
-  const unassigned = active.filter((item) => item.assignedStaffId == null);
+  const unassigned = active.filter((item) => item.status !== 'PENDING' && item.assignedStaffId == null);
   const upcoming = active.filter((item) => new Date(item.appointmentDateTime) >= now);
   const sorted = [...({ upcoming, today, unassigned }[view])].sort((a, b) => new Date(a.appointmentDateTime) - new Date(b.appointmentDateTime));
   const appointmentSummary = [
+    ['Aktif araç', data?.vehicles.length, 'car'],
     ['Bugünkü aktif randevu', today.length, 'calendar'],
     ['Onay bekleyen', active.filter((item) => item.status === 'PENDING').length, 'clock', 'summary-pending'],
     ['Personel atanmamış', unassigned.length, 'users'],
   ];
 
-  return <section className="page-content dashboard">
-    <PageHeading title="Genel bakış" eyebrow="">
-      <a className="button button-primary" href="#/appointments/new"><Icon name="plus" size={17} />Randevu oluştur</a>
-      <a className="button button-secondary" href="#/service-records/new">Servis kaydı oluştur</a>
+  return <section className="page-content">
+    <PageHeading title="Genel bakış">
+      <Icon name="calendar" size={18} />{now.toLocaleDateString('tr-TR', { dateStyle: 'full' })}
     </PageHeading>
-    {loading || error ? <AsyncState loading={loading} error={error} retry={retry} /> : data && <>
-      <section className="dashboard-summary" aria-label="Servis özeti">
-        <dl className="summary-vehicles">
-          <div>
-            <dt><Icon name="car" size={16} />Aktif araç</dt>
-            <dd>{data.vehicles.length}</dd>
-          </div>
-        </dl>
-        <dl className="summary-appointments">
-          {appointmentSummary.map(([label, count, icon, className]) => (
-            <div key={label} className={className}>
-              <dt><Icon name={icon} size={16} />{label}</dt>
-              <dd>{count}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-      <div className="overview-heading dashboard-flow-heading">
-        <div>
-          <h2>Randevu akışı</h2>
-          <p>{now.toLocaleDateString('tr-TR', { dateStyle: 'long' })}</p>
-        </div>
-        <a href="#/appointments">Randevuları görüntüle<Icon name="arrow" size={16} /></a>
+    {loading || error ? <AsyncState loading={loading} error={error} retry={retry} /> : data && <div className="day-overview">
+      <dl className="metrics" aria-label="Servis özeti">
+        {appointmentSummary.map(([label, count, icon, className]) => <div key={label} className={className}>
+          <dt><Icon name={icon} size={25} />{label}</dt><dd>{count}</dd>
+        </div>)}
+      </dl>
+      <div>
+        <h2>Randevu akışı</h2>
+        <Tabs options={Object.entries(views)} value={view} onChange={setView} label="Randevu görünümü" />
+        {sorted.length ? <AppointmentGroups rows={sorted.slice(0, 8)} /> : <p>Bu görünümde aktif randevu bulunmuyor.</p>}
+        {sorted.length > 8 && <small>İlk 8 randevu gösteriliyor.</small>}
       </div>
-      <div className="overview-filters" role="group" aria-label="Randevu görünümü">{Object.entries(views).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}</button>)}</div>
-      <p className="overview-count" aria-live="polite">{sorted.length} randevu{sorted.length > 8 && ' · İlk 8 kayıt gösteriliyor'}</p>
-      {sorted.length ? <AppointmentGroups rows={sorted.slice(0, 8)} heading="h3" /> : <p className="dashboard-empty">Bu görünümde aktif randevu bulunmuyor.</p>}
-    </>}
+    </div>}
   </section>;
 }

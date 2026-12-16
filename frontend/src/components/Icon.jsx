@@ -1,4 +1,8 @@
 const paths = {
+  next: <path d="m9 5 7 7-7 7" />,
+  previous: <path d="m15 5-7 7 7 7" />,
+  more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" />,
+  tag: <><path d="m3 13 10-10h8v8L11 21z" /><circle cx="17" cy="7" r="1" /></>,
   car: <><path d="m5 10 1.5-4h11L19 10M3 10h18v8H3zM6 18v2m12-2v2M6 13h2m8 0h2" /><path d="M4 7H2m20 0h-2" /></>,
   grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4m10-4v4M3 11h18m-14 4h2m4 0h2" /></>,
@@ -15,6 +19,10 @@ const paths = {
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7h.01" /></>,
   eye: <><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.5" /></>,
   'eye-off': <><path d="m3 3 18 18M10 6.2c.7-.1 1.3-.2 2-.2 6.5 0 10 6 10 6a17 17 0 0 1-3.4 3.7M6.2 7.8C3.4 9.5 2 12 2 12s3.5 6 10 6c1.3 0 2.5-.2 3.6-.6" /></>,
+  copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>,
+  lock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4m-4 4v2" /></>,
+  refresh: <><path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5" /></>,
+  trash: <><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></>,
   gauge: <><path d="M4 19a9 9 0 1 1 16 0M12 13l5-5" /><circle cx="12" cy="13" r="1" /></>,
 };
 

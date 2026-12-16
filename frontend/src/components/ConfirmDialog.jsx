@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef } from 'react';
 import Icon from './Icon';
 
 export default function ConfirmDialog({
-  title, description, subject, confirmLabel, destructive = false, onConfirm, onCancel,
+  title, description, subject, confirmLabel, destructive = false, onConfirm, onCancel, children,
 }) {
   const dialog = useRef(null);
   const cancelButton = useRef(null);
@@ -37,6 +37,7 @@ export default function ConfirmDialog({
       <div id={descriptionId} className="confirm-dialog-copy">
         {subject && <p className="confirm-dialog-subject">{subject}</p>}
         <p>{description}</p>
+        {children}
       </div>
       <div className="button-row confirm-dialog-actions">
         <button ref={cancelButton} className="button button-secondary" type="button" onClick={() => finish(onCancel)}>

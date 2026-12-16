@@ -142,17 +142,20 @@ function AuthenticatedApp({ user, route, navigate, onLogout, onAccountClosed }) 
   if (!canOpenRoute(user.role, route)) {
     page = <PageMessage title="Bu sayfaya erişim yetkiniz yok" message="Hesabınızın izin verdiği işlemlere ana menüden ulaşabilirsiniz." homePath={getHomePath(user.role)} />;
   } else if (route.page === 'dashboard') page = <AdminHomePage />;
-  else if (route.page === 'list') page = <VehicleListPage scope={route.scope} />;
+  else if (route.page === 'list') page = <VehicleListPage scope={route.scope} user={user} />;
   else if (route.page === 'create') page = <VehicleCreatePage user={user} scope={route.scope} onSaved={onSaved} />;
-  else if (route.page === 'detail') page = <VehicleDetailPage key={route.id} id={route.id} scope={route.scope} />;
+  else if (route.page === 'detail') page = <VehicleDetailPage key={route.id} id={route.id} scope={route.scope} isStaff={user.role === 'STAFF'} />;
   else if (route.page === 'edit') page = <VehicleEditPage key={route.id} id={route.id} scope={route.scope} onSaved={onSaved} />;
-  else if (route.page === 'history') page = <VehicleHistoryPage id={route.id} scope={route.scope} user={user} />;
+  else if (route.page === 'history' || (route.page === 'records' && user.role === 'USER')) {
+    page = <VehicleHistoryPage id={route.id} user={user} appointmentId={route.query.get('appointmentId')} navigate={navigate} />;
+  }
   else if (route.page === 'appointments') page = <AppointmentListPage user={user} />;
   else if (route.page === 'appointment-create') page = <AppointmentCreatePage query={route.query} onSaved={onSaved} user={user} />;
   else if (route.page === 'appointment-calendar') page = <AppointmentCalendarPage user={user} />;
   else if (route.page === 'appointment-detail') page = <AppointmentDetailPage id={route.id} user={user} />;
   else if (route.page === 'records') page = <ServiceRecordListPage />;
   else if (route.page === 'record-create') page = <ServiceRecordCreatePage query={route.query} onSaved={onSaved} user={user} />;
+  else if (route.page === 'record-edit') page = <ServiceRecordCreatePage recordId={route.id} query={route.query} onSaved={onSaved} user={user} />;
   else if (route.page === 'record-detail') page = <ServiceRecordDetailPage id={route.id} />;
   else if (route.page === 'reports') page = <ReportsPage />;
   else if (route.page === 'accounts') page = <AccountListPage />;

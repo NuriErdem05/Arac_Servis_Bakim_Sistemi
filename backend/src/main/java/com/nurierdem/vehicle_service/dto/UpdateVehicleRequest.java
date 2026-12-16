@@ -29,6 +29,10 @@ public record UpdateVehicleRequest(
 
         @NotNull(message = "Kilometre zorunludur.")
         @PositiveOrZero(message = "Kilometre negatif olamaz.")
-        Integer currentMileage
+        Integer currentMileage,
+
+        @NotBlank(message = "Ruhsat belge seri numarası zorunludur.")
+        @Pattern(regexp = "[A-Za-z0-9 ]{1,32}", message = "Ruhsat numarası en fazla 32 karakter olabilir. Harf ve rakam kullanın.")
+        String registrationNumber
 ){
 }

@@ -6,7 +6,9 @@ import com.nurierdem.vehicle_service.dto.VehicleOwnerResponse;
 import com.nurierdem.vehicle_service.dto.VehicleResponse;
 import com.nurierdem.vehicle_service.entity.User;
 import com.nurierdem.vehicle_service.entity.Vehicle;
+import com.nurierdem.vehicle_service.enums.AppointmentStatus;
 import com.nurierdem.vehicle_service.enums.UserRole;
+import com.nurierdem.vehicle_service.repository.AppointmentRepository;
 import com.nurierdem.vehicle_service.repository.UserRepository;
 import com.nurierdem.vehicle_service.repository.VehicleRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,10 +24,17 @@ import java.util.Locale;
 
 @Service
 public class VehicleService {
+    private static final List<AppointmentStatus> STAFF_ASSIGNMENT_STATUSES = List.of(
+            AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED, AppointmentStatus.ARRIVED, AppointmentStatus.COMPLETED);
+
     private final VehicleRepository vehicleRepository;
     private final UserRepository userRepository;
 
-    public VehicleService(VehicleRepository vehicleRepository, UserRepository userRepository) {
+    private final AppointmentRepository appointments;
+
+    public VehicleService(VehicleRepository vehicleRepository, UserRepository userRepository,
+                          AppointmentRepository appointments) {
+        this.appointments = appointments;
         this.vehicleRepository = vehicleRepository;
         this.userRepository = userRepository;
     }
@@ -65,17 +74,22 @@ public class VehicleService {
 
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(owner);
+        if (operator.role() == UserRole.STAFF) {
+            vehicle.setRegisteredByStaff(userRepository.getReferenceById(operator.id()));
+        }
         vehicle.setPlate(normalizedPlate);
+        vehicle.setRegistrationNumber(request.registrationNumber().replace(" ", "").toUpperCase(Locale.ROOT));
         vehicle.setBrand(request.brand().trim());
         vehicle.setModel(request.model().trim());
         vehicle.setModelYear(request.modelYear());
         vehicle.setFuelType(request.fuelType());
         vehicle.setEngineInfo(request.engineInfo() == null ? null : request.engineInfo().trim());
         vehicle.setCurrentMileage(request.currentMileage());
+        vehicle.setReportedMileage(request.currentMileage());
 
         try {
             Vehicle savedVehicle = vehicleRepository.saveAndFlush(vehicle);
-            return toResponse(savedVehicle);
+            return toDetailResponse(savedVehicle, null);
         }catch (DataIntegrityViolationException exception){
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Araç kaydı mevcut verilerle çakışıyor.", exception);
         }
@@ -93,7 +107,34 @@ public class VehicleService {
         Vehicle vehicle = vehicleRepository.findByIdAndArchivedFalse(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Aktif araç bulunamadı."));
-        return toResponse(vehicle);
+        return toDetailResponse(vehicle, null);
+    }
+
+    @Transactional(readOnly = true)
+    public VehicleResponse lookupServiceVehicle(String plate) {
+        String normalized = plate.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
+        Vehicle vehicle = vehicleRepository.findByPlateAndArchivedFalse(normalized)
+                .filter(item -> !item.getOwner().isArchived())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aktif araç bulunamadı."));
+        User owner = vehicle.getOwner();
+        return toResponse(vehicle, new VehicleResponse.Owner(owner.getFullName(), owner.getAccountNumber()), null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<VehicleResponse> getStaffVehicles(Long staffId) {
+        return vehicleRepository.findVisibleToStaff(staffId, STAFF_ASSIGNMENT_STATUSES)
+                .stream().map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public VehicleResponse getStaffVehicle(Long id, Long staffId) {
+        requirePositiveVehicleId(id);
+        Vehicle vehicle = vehicleRepository.findVisibleToStaffById(id, staffId, STAFF_ASSIGNMENT_STATUSES)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Bu araç görev kapsamınızda değil."));
+        boolean canViewHistory = appointments.existsByVehicle_IdAndAssignedStaff_IdAndStatusIn(
+                id, staffId, STAFF_ASSIGNMENT_STATUSES);
+        return toDetailResponse(vehicle, canViewHistory);
     }
 
     @Transactional
@@ -125,7 +166,7 @@ public class VehicleService {
     @Transactional(readOnly = true)
     public VehicleResponse getVehicleById(Long id, Long ownerId){
         Vehicle vehicle = findActiveVehicle(id, ownerId);
-        return toResponse(vehicle);
+        return toDetailResponse(vehicle, null);
     }
 
     @Transactional
@@ -163,16 +204,20 @@ public class VehicleService {
         }
 
         vehicle.setPlate(normalizedPlate);
+        vehicle.setRegistrationNumber(request.registrationNumber().replace(" ", "").toUpperCase(Locale.ROOT));
         vehicle.setBrand(request.brand().trim());
         vehicle.setModel(request.model().trim());
         vehicle.setModelYear(request.modelYear());
         vehicle.setFuelType(request.fuelType());
         vehicle.setEngineInfo(request.engineInfo() == null ? null : request.engineInfo().trim());
+        if (request.currentMileage() > vehicle.getCurrentMileage()) {
+            vehicle.setReportedMileage(request.currentMileage());
+        }
         vehicle.setCurrentMileage(request.currentMileage());
 
         try {
             Vehicle updatedVehicle = vehicleRepository.saveAndFlush(vehicle);
-            return toResponse(updatedVehicle);
+            return toDetailResponse(updatedVehicle, null);
         }catch (DataIntegrityViolationException exception){
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Araç güncellemesi mevcut verilerle çakışıyor.", exception);
         }
@@ -208,6 +253,17 @@ public class VehicleService {
     }
 
     private VehicleResponse toResponse(Vehicle vehicle){
+        return toResponse(vehicle, null, null, null);
+    }
+
+    private VehicleResponse toDetailResponse(Vehicle vehicle, Boolean canViewHistory) {
+        User owner = vehicle.getOwner();
+        return toResponse(vehicle, new VehicleResponse.Owner(owner.getFullName(), owner.getAccountNumber()),
+                vehicle.getRegistrationNumber(), canViewHistory);
+    }
+
+    private VehicleResponse toResponse(Vehicle vehicle, VehicleResponse.Owner owner,
+                                       String registrationNumber, Boolean canViewHistory) {
         return new VehicleResponse(
                 vehicle.getId(),
                 vehicle.getOwner().getId(),
@@ -217,7 +273,8 @@ public class VehicleService {
                 vehicle.getModelYear(),
                 vehicle.getFuelType(),
                 vehicle.getEngineInfo(),
-                vehicle.getCurrentMileage()
+                vehicle.getCurrentMileage(),
+                owner, registrationNumber, canViewHistory
         );
     }
 }

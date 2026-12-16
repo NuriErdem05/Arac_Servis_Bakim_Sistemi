@@ -19,10 +19,9 @@ export default function VehicleEditPage({ id, onSaved, scope = 'owner' }) {
       <div className="page-heading">
         <div>
           <h1 id="page-title" tabIndex={-1}>Aracı düzenle</h1>
-          <p className="page-description">{vehicle && !loading && !error ? vehicle.plate + ' plakalı aracın bilgilerini güncelleyin.' : 'Kayıtlı araç bilgilerini güncelleyin.'}</p>
         </div>
       </div>
-      {loading || error ? <AsyncState loading={loading} error={error} retry={retry} /> : vehicle && <div className="form-layout"><VehicleForm key={vehicle.id} initialVehicle={vehicle} onSave={handleSave} cancelHref={'#' + basePath + '/' + id} /></div>}
+      {loading || error ? <AsyncState loading={loading} error={error} retry={retry} /> : vehicle && <div className="form-layout"><VehicleForm cancelHref={'#' + basePath + '/' + id} key={vehicle.id} initialVehicle={vehicle} onSave={handleSave} /></div>}
     </section>
   );
 }

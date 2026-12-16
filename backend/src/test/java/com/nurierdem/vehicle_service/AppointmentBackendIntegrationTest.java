@@ -20,7 +20,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -139,7 +138,7 @@ class AppointmentBackendIntegrationTest {
     }
 
     @Test
-    void legacyAppointmentStillSupportsAssignmentAndConfirmation() throws Exception {
+    void legacyAppointmentReceivesStaffWhenConfirmed() throws Exception {
         Appointment oldAppointment = new Appointment();
         oldAppointment.setVehicle(vehicle);
         oldAppointment.setAppointmentDateTime(time.plusMinutes(17));
@@ -148,14 +147,17 @@ class AppointmentBackendIntegrationTest {
         assertThat(calendar.available()).isEmpty();
         mvc.perform(put("/api/appointments/{id}/status", id).contentType(APPLICATION_JSON)
                         .content("{\"status\":\"CONFIRMED\"}"))
-                .andExpect(status().isConflict());
-        mvc.perform(put("/api/appointments/{id}/staff", id).contentType(APPLICATION_JSON)
-                        .content("{\"staffId\":" + staff.getId() + "}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.assignedStaffName").doesNotExist());
-        mvc.perform(put("/api/appointments/{id}/status", id).contentType(APPLICATION_JSON)
-                        .content("{\"status\":\"CONFIRMED\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.assignedStaffName").value("Test personeli"));
+        Appointment overlapping = new Appointment();
+        overlapping.setVehicle(otherVehicle);
+        overlapping.setAppointmentDateTime(time.plusMinutes(30));
+        overlapping.setRequestDescription("Çakışan eski randevu");
+        Long overlappingId = appointments.saveAndFlush(overlapping).getId();
+        mvc.perform(put("/api/appointments/{id}/status", overlappingId).contentType(APPLICATION_JSON)
+                        .content("{\"status\":\"CONFIRMED\"}"))
+                .andExpect(status().isConflict());
+        assertThat(appointments.findById(overlappingId).orElseThrow().getStatus()).isEqualTo(AppointmentStatus.PENDING);
         mvc.perform(get("/api/appointments/assigned").param("staffId", staff.getId().toString())
                         .param("status", "CONFIRMED"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
@@ -177,32 +179,42 @@ class AppointmentBackendIntegrationTest {
     }
 
     @Test
-    void completionRequiresConfirmedAppointmentAndServiceRecord() throws Exception {
+    void futureAppointmentCannotBeAcceptedOrCompleted() throws Exception {
         Long id = create(vehicle).id();
-        service.assignStaff(id, new AssignAppointmentStaffRequest(staff.getId()));
-        mvc.perform(put("/api/appointments/{id}/status", id).contentType(APPLICATION_JSON)
-                        .content("{\"status\":\"COMPLETED\"}"))
-                .andExpect(status().isConflict());
         service.updateStatus(id, new UpdateAppointmentStatusRequest(AppointmentStatus.CONFIRMED));
-        mvc.perform(put("/api/appointments/{id}/status", id).contentType(APPLICATION_JSON)
-                        .content("{\"status\":\"COMPLETED\"}"))
-                .andExpect(status().isConflict());
-        ServiceRecord record = new ServiceRecord();
-        record.setVehicle(vehicle);
-        record.setAppointment(appointments.findById(id).orElseThrow());
-        record.setPerformedBy(staff);
-        record.setServiceType(ServiceType.MAINTENANCE);
-        record.setServiceDate(LocalDate.now());
-        record.setMileage(45000);
-        record.setDescription("Yağ değişimi");
-        record.setCost(new BigDecimal("1250.00"));
-        records.saveAndFlush(record);
-        mvc.perform(put("/api/appointments/{id}/status", id).contentType(APPLICATION_JSON)
-                        .content("{\"status\":\"COMPLETED\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
-        mvc.perform(put("/api/appointments/{id}/status", id).contentType(APPLICATION_JSON)
-                        .content("{\"status\":\"CANCELLED\"}"))
-                .andExpect(status().isConflict());
+        for (String next : List.of("ARRIVED", "COMPLETED", "NO_SHOW")) {
+            mvc.perform(put("/api/appointments/{id}/status", id).contentType(APPLICATION_JSON)
+                            .content("{\"status\":\"" + next + "\"}"))
+                    .andExpect(status().isConflict());
+        }
+        assertThat(appointments.findById(id).orElseThrow().getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
+    }
+
+    @Test
+    void elapsedPendingAppointmentExpiresAndConfirmedAppointmentCanBeMarkedAbsent() {
+        Long pendingId = create(vehicle).id();
+        Appointment pending = appointments.findById(pendingId).orElseThrow();
+        pending.setAppointmentDateTime(LocalDateTime.now().minusDays(1));
+        pending.setSlot(null);
+        appointments.saveAndFlush(pending);
+        assertThat(service.getServiceAppointments(AppointmentStatus.EXPIRED)).extracting(AppointmentResponse::id)
+                .containsExactly(pendingId);
+        assertThat(service.getServiceAppointments(AppointmentStatus.PENDING)).isEmpty();
+        assertThatThrownBy(() -> service.updateStatus(pendingId, new UpdateAppointmentStatusRequest(AppointmentStatus.CONFIRMED)))
+                .isInstanceOf(ResponseStatusException.class);
+
+        Long confirmedId = create(otherVehicle).id();
+        service.updateStatus(confirmedId, new UpdateAppointmentStatusRequest(AppointmentStatus.CONFIRMED));
+        Appointment confirmed = appointments.findById(confirmedId).orElseThrow();
+        confirmed.setAppointmentDateTime(LocalDateTime.now().minusHours(1));
+        confirmed.setSlot(null);
+        appointments.saveAndFlush(confirmed);
+        AppointmentResponse absent = service.updateStatus(confirmedId, new UpdateAppointmentStatusRequest(AppointmentStatus.NO_SHOW));
+        assertThat(absent.status()).isEqualTo(AppointmentStatus.CANCELLED);
+        assertThat(absent.noShow()).isTrue();
+        assertThat(appointments.findById(confirmedId).orElseThrow().getStatus()).isEqualTo(AppointmentStatus.NO_SHOW);
+        assertThat(service.getServiceAppointments(AppointmentStatus.CANCELLED))
+                .extracting(AppointmentResponse::id).containsExactly(confirmedId);
     }
 
     @Test
@@ -211,6 +223,7 @@ class AppointmentBackendIntegrationTest {
         mvc.perform(put("/api/appointments/{id}/status", id).contentType(APPLICATION_JSON)
                         .content("{\"status\":\"DONE\"}"))
                 .andExpect(status().isBadRequest());
+        service.updateStatus(id, new UpdateAppointmentStatusRequest(AppointmentStatus.CONFIRMED));
         mvc.perform(put("/api/appointments/{id}/staff", id).contentType(APPLICATION_JSON)
                         .content("{\"staffId\":999999}"))
                 .andExpect(status().isNotFound());
@@ -220,7 +233,7 @@ class AppointmentBackendIntegrationTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.status").value(400));
         mvc.perform(get("/api/appointments").param("ownerId", owner.getId().toString()).param("status", "DONE"))
                 .andExpect(status().isBadRequest());
-        assertThat(appointments.findById(id).orElseThrow().getAssignedStaff()).isNull();
+        assertThat(appointments.findById(id).orElseThrow().getAssignedStaff().getId()).isEqualTo(staff.getId());
     }
 
     @Test

@@ -1,7 +1,7 @@
 export const ROLE_LABELS = {
   ADMIN: 'Yönetici',
   STAFF: 'Personel',
-  USER: 'Kullanıcı',
+  USER: 'Müşteri',
 };
 
 const navigation = {
@@ -9,19 +9,21 @@ const navigation = {
     ['/dashboard', 'Genel bakış', ['dashboard']],
     ['/service/vehicles', 'Servis araçları', ['list', 'detail', 'edit', 'history', 'create']],
     ['/appointments', 'Randevular', ['appointments', 'appointment-create', 'appointment-detail']],
-    ['/service-records', 'Servis kayıtları', ['records', 'record-create', 'record-detail']],
+    ['/service-records', 'Servis kayıtları', ['records', 'record-create', 'record-detail', 'record-edit']],
     ['/appointments/calendar', 'Randevu takvimi', ['appointment-calendar']],
     ['/reports', 'Servis özetleri', ['reports']],
     ['/accounts', 'Hesaplar', ['accounts', 'account-create']],
   ],
   STAFF: [
-    ['/appointments', 'Atanan randevular', ['appointments', 'appointment-detail', 'record-create', 'history']],
+    ['/appointments', 'Randevular', ['appointments', 'appointment-create', 'appointment-detail']],
+    ['/service-records', 'Servis kayıtları', ['records', 'record-create', 'record-detail', 'record-edit']],
     ['/appointments/calendar', 'Randevu takvimi', ['appointment-calendar']],
-    ['/service/vehicles/new', 'Araç ekle', ['create']],
+    ['/service/vehicles', 'Araçlar', ['list', 'detail', 'create', 'history']],
   ],
   USER: [
-    ['/vehicles', 'Araçlarım', ['list', 'detail', 'edit', 'history', 'create']],
+    ['/vehicles', 'Araçlarım', ['list', 'detail', 'edit', 'create']],
     ['/appointments', 'Randevularım', ['appointments', 'appointment-create', 'appointment-detail']],
+    ['/service-records', 'Servis kayıtlarım', ['records', 'history']],
   ],
 };
 

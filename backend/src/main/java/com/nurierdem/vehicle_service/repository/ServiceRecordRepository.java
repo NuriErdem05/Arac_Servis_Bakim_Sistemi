@@ -25,9 +25,14 @@ public interface ServiceRecordRepository extends JpaRepository<ServiceRecord, Lo
 
     boolean existsByAppointment_Id(Long appointmentId);
 
-    boolean existsByVehicle_IdAndServiceDateBeforeAndMileageGreaterThan(
-            Long vehicleId, LocalDate serviceDate, Integer mileage);
+    List<ServiceRecord> findAllByPerformedBy_IdOrderByServiceDateDescIdDesc(Long staffId);
 
-    boolean existsByVehicle_IdAndServiceDateAfterAndMileageLessThan(
-            Long vehicleId, LocalDate serviceDate, Integer mileage);
+    @Query("select coalesce(max(r.mileage), 0) from ServiceRecord r where r.vehicle.id = :vehicleId and r.id <> :excludedId")
+    int maxMileage(Long vehicleId, Long excludedId);
+
+    boolean existsByVehicle_IdAndIdNotAndServiceDateBeforeAndMileageGreaterThan(
+            Long vehicleId, Long excludedId, LocalDate serviceDate, Integer mileage);
+
+    boolean existsByVehicle_IdAndIdNotAndServiceDateAfterAndMileageLessThan(
+            Long vehicleId, Long excludedId, LocalDate serviceDate, Integer mileage);
 }

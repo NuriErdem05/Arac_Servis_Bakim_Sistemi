@@ -10,6 +10,9 @@ import lombok.Setter;
 @Entity
 @Table(name = "vehicles")
 public class Vehicle {
+    @Column(name = "reported_mileage")
+    private Integer reportedMileage;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -17,6 +20,13 @@ public class Vehicle {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "owner_id", nullable = false)
     private User owner;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "registered_by_staff_id")
+    private User registeredByStaff;
+
+    @Column(name = "registration_number", length = 32)
+    private String registrationNumber;
 
     @Column(nullable = false, unique = true, length = 20)
     private String plate;
@@ -30,7 +40,6 @@ public class Vehicle {
     @Column(name = "model_year", nullable = false)
     private Integer modelYear;
 
-    //Yakıt türünü GASOLINE, DIESEL gibi metin olarak saklar.
     @Enumerated(EnumType.STRING)
     @Column(name = "fuel_type", nullable = false, length = 20)
     private FuelType fuelType;

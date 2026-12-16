@@ -51,11 +51,18 @@ export async function apiRequest(path, { method = 'GET', body, signal, authentic
     }
 
     if (!response.ok) {
-      const message = typeof data?.message === 'string'
-        ? data.message
-        : response.status === 403
-          ? 'Bu işlem için yetkiniz bulunmuyor.'
-          : `İşlem tamamlanamadı. Lütfen tekrar deneyin. (${response.status})`;
+      const fallback = {
+        400: 'Girilen bilgileri kontrol edip tekrar deneyin.',
+        401: token ? 'Oturumunuz sona erdi. Devam etmek için tekrar giriş yapın.' : 'E-posta adresinizi ve şifrenizi kontrol edin.',
+        403: 'Bu işlem için yetkiniz bulunmuyor.',
+        404: 'İstenen kayıt bulunamadı.',
+        409: 'Bilgiler değişmiş olabilir. Sayfayı yenileyip tekrar deneyin.',
+        429: 'Çok fazla istek gönderildi. Biraz bekleyip tekrar deneyin.',
+      };
+      const message = response.status >= 500
+        ? 'Sunucu işlemi tamamlayamadı. Lütfen daha sonra tekrar deneyin.'
+        : (typeof data?.message === 'string' && data.message.trim()) || fallback[response.status]
+          || 'İşlem tamamlanamadı. Lütfen tekrar deneyin.';
       throw new ApiError(message, response.status, data?.fieldErrors);
     }
 

@@ -25,8 +25,8 @@ export function parseRoute(path) {
   if (vehicle) return { ...base, page: vehicle[2] === 'edit' ? 'edit' : vehicle[2] === 'history' ? 'history' : 'detail', id: vehicle[1] };
   const appointment = clean.match(/^\/appointments\/([1-9]\d*)$/);
   if (appointment) return { ...base, page: 'appointment-detail', id: appointment[1] };
-  const record = clean.match(/^\/service-records\/([1-9]\d*)$/);
-  if (record) return { ...base, page: 'record-detail', id: record[1] };
+  const record = clean.match(/^\/service-records\/([1-9]\d*)(\/edit)?$/);
+  if (record) return { ...base, page: record[2] ? 'record-edit' : 'record-detail', id: record[1] };
   return { ...base, page: 'not-found' };
 }
 

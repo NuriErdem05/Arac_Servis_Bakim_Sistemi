@@ -11,6 +11,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.validation.constraints.Future;
+import jakarta.validation.constraints.NotNull;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -30,9 +33,8 @@ public class AppointmentController {
     public ResponseEntity<AppointmentResponse> create(
             @Valid @RequestBody CreateAppointmentRequest request
     ) {
-        access.requireSelfOrAdmin(request.ownerId());
         AppointmentResponse response =
-                appointmentService.createAppointment(request);
+                appointmentService.createAppointment(request, access.current().user());
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -104,11 +106,18 @@ public class AppointmentController {
         return appointmentService.assignStaff(id, request);
     }
 
+    public record RescheduleRequest(@NotNull @Future LocalDateTime appointmentDateTime) {}
+
+    @PutMapping("/{id}/time")
+    public AppointmentResponse reschedule(@PathVariable Long id, @Valid @RequestBody RescheduleRequest request) {
+        return appointmentService.reschedule(id, request.appointmentDateTime(), access.current().user());
+    }
+
     @PutMapping("/{id}/status")
     public AppointmentResponse updateStatus(
             @PathVariable("id") Long id,
             @Valid @RequestBody UpdateAppointmentStatusRequest request
     ) {
-        return appointmentService.updateStatus(id, request);
+        return appointmentService.updateStatus(id, request, access.current().user());
     }
 }

@@ -1,38 +1,19 @@
-import GroupedList from './GroupedList';
+import Icon from './Icon';
 import StatusBadge from './StatusBadge';
+import { displayDay, localDate } from '../utils/appointment';
+import { formatPlate } from '../utils/vehicle';
 
-const dayFormat = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long' });
-const timeFormat = new Intl.DateTimeFormat('tr-TR', { timeStyle: 'short' });
-
-function displayDate(value, formatter, fallback) {
-  const date = value ? new Date(value) : null;
-  return date && Number.isFinite(date.getTime()) ? formatter.format(date) : fallback;
-}
-
-function appointmentDay({ appointmentDateTime }) {
-  return displayDate(appointmentDateTime, dayFormat, 'Tarih belirtilmedi');
-}
-
-function appointmentRow(item) {
-  const hour = displayDate(item.appointmentDateTime, timeFormat, '—');
-  const staff = item.status !== 'PENDING' && item.assignedStaffName ? item.assignedStaffName : 'Atanmadı';
-
-  return (
-    <>
-      <time className="grouped-time" dateTime={item.appointmentDateTime}>{hour}</time>
-      <div className="grouped-primary">
-        <strong>{item.requestDescription}</strong>
-        <span className="plate-text">{item.plate}</span>
-      </div>
-      <span className="grouped-staff"><span className="sr-only">Personel </span>{staff}</span>
-      <div className="grouped-status"><StatusBadge status={item.status} /></div>
-      <div className="grouped-actions">
-        <a className="grouped-link" href={`#/appointments/${item.id}`} aria-label={`${item.plate} randevu detayını aç`}>Detay</a>
-      </div>
-    </>
-  );
-}
-
-export default function AppointmentGroups({ rows, heading }) {
-  return <GroupedList rows={rows} groupBy={appointmentDay} renderRow={appointmentRow} className="appointment-groups" heading={heading} />;
+export default function AppointmentGroups({ rows }) {
+  const today = localDate();
+  return <div className="flow">
+    {rows.map((item) => <a className="event" data-status={item.status} key={item.id} href={'#/appointments/' + item.id}>
+      <time dateTime={item.appointmentDateTime}>
+        {!item.appointmentDateTime.startsWith(today) && <small>{displayDay(item.appointmentDateTime, 'medium')}</small>}
+        {item.appointmentDateTime.slice(11, 16)}
+      </time>
+      <span className="event-task">{item.requestDescription}<small>{formatPlate(item.plate)}
+        {item.status === 'CONFIRMED' && item.assignedStaffName && ' · ' + item.assignedStaffName}</small></span>
+      <StatusBadge status={item.status} /><Icon name="next" size={16} />
+    </a>)}
+  </div>;
 }

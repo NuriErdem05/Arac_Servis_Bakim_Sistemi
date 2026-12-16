@@ -24,6 +24,7 @@ export function normalizePlate(value = '') {
 export function makeFormValues(vehicle) {
   return {
     plate: vehicle?.plate ?? '',
+    registrationNumber: vehicle?.registrationNumber ?? '',
     brand: vehicle?.brand ?? '',
     model: vehicle?.model ?? '',
     modelYear: vehicle?.modelYear == null ? '' : String(vehicle.modelYear),
@@ -38,6 +39,11 @@ export function validateVehicle(values, initialVehicle) {
   const plate = normalizePlate(values.plate);
   if (!plate) errors.plate = 'Plaka girin.';
   else if (plate.length > 20 || !/^[A-Z0-9]+$/.test(plate)) errors.plate = 'Plaka en fazla 20 karakter olmalı; harf ve rakam kullanın.';
+  if (!values.registrationNumber.trim()) {
+    errors.registrationNumber = 'Ruhsat belge seri numarası zorunludur.';
+  } else if (!/^[A-Za-z0-9 ]{1,32}$/.test(values.registrationNumber)) {
+    errors.registrationNumber = 'Ruhsat numarası en fazla 32 karakter olabilir. Harf ve rakam kullanın.';
+  }
   if (!values.brand.trim()) errors.brand = 'Marka girin.';
   else if (values.brand.trim().length > 100) errors.brand = 'Marka en fazla 100 karakter olabilir.';
   if (!values.model.trim()) errors.model = 'Model girin.';
@@ -64,6 +70,7 @@ export function validateVehicle(values, initialVehicle) {
 export function buildVehiclePayload(values) {
   return {
     plate: normalizePlate(values.plate),
+    registrationNumber: values.registrationNumber.replaceAll(' ', '').toUpperCase(),
     brand: values.brand.trim(),
     model: values.model.trim(),
     modelYear: Number(values.modelYear),
@@ -82,4 +89,8 @@ export function filterVehicles(vehicles, search, brand, sort) {
     if (sort === 'mileage') return Number(a.currentMileage ?? 0) - Number(b.currentMileage ?? 0);
     return Number(b.id) - Number(a.id);
   });
+}
+
+export function formatPlate(value) {
+  return normalizePlate(value).replace(/^(\d{2})([A-Z]{1,3})(\d{1,4})$/, '$1 $2 $3');
 }

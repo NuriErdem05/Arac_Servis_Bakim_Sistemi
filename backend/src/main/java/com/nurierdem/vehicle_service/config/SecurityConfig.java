@@ -25,20 +25,25 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/change-password").hasRole("PASSWORD_CHANGE")
                         .requestMatchers(HttpMethod.POST, "/api/auth/profile/password").hasAnyRole("ADMIN", "STAFF", "USER")
                         .requestMatchers(HttpMethod.POST, "/api/auth/close-account").hasRole("USER")
+                        .requestMatchers(HttpMethod.GET, "/api/vehicles/service", "/api/vehicles/service/lookup",
+                                "/api/vehicles/service/{id}", "/api/appointments/service/**").hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers(HttpMethod.PUT, "/api/appointments/{id}/staff").hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers(HttpMethod.PUT, "/api/appointments/{id}/status",
+                                "/api/appointments/{id}/time").hasAnyRole("ADMIN", "STAFF", "USER")
+                        .requestMatchers("/api/service-records/service/{id}").hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers(HttpMethod.GET, "/api/service-records/service").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers("/api/users", "/api/users/**",
                                 "/api/vehicles/service/**",
-                                "/api/appointments/service/**",
-                                "/api/appointments/{id}/staff", "/api/appointments/{id}/status",
                                 "/api/service-records/service",
                                 "/api/vehicles/{id}/service-records/service").hasRole("ADMIN")
                         .requestMatchers("/api/appointments/assigned",
                                 "/api/service-records",
                                 "/api/vehicles/{id}/service-records/assigned").hasRole("STAFF")
-                        .requestMatchers(HttpMethod.GET, "/api/appointment-calendar/available").hasAnyRole("ADMIN", "USER")
+                        .requestMatchers(HttpMethod.GET, "/api/appointment-calendar/available").hasAnyRole("ADMIN", "STAFF", "USER")
                         .requestMatchers("/api/appointment-calendar/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers(HttpMethod.GET, "/api/vehicles/owners").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers(HttpMethod.POST, "/api/vehicles").hasAnyRole("ADMIN", "STAFF", "USER")
-                        .requestMatchers(HttpMethod.POST, "/api/appointments").hasAnyRole("USER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/appointments").hasAnyRole("USER", "STAFF", "ADMIN")
                         .requestMatchers("/api/vehicles/**", "/api/appointments/**").hasRole("USER")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(server -> server.jwt(jwt -> jwt.jwtAuthenticationConverter(accounts)))

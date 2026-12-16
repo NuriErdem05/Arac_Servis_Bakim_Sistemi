@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { Facts, Initials } from '../components/Workspace';
+import ActionButton from '../components/ActionButton';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Icon from '../components/Icon';
 import PageHeading from '../components/PageHeading';
@@ -9,6 +11,15 @@ import { MAX_PASSWORD_BYTES, MIN_PASSWORD_LENGTH, newPasswordError } from '../ut
 
 function responseMessage(error) {
   return Object.values(error.fieldErrors ?? {})[0] || error.message;
+}
+
+function PasswordInput(props) {
+  const [show, setShow] = useState(false);
+  return <div className="login-password">
+    <input {...props} type={show ? 'text' : 'password'} />
+    <button className="login-password-toggle" type="button" onClick={() => setShow(!show)}
+      aria-label={show ? 'Şifreyi gizle' : 'Şifreyi göster'}><Icon name={show ? 'eye-off' : 'eye'} /></button>
+  </div>;
 }
 
 export default function ProfilePage({ user, onAccountClosed }) {
@@ -78,63 +89,63 @@ export default function ProfilePage({ user, onAccountClosed }) {
 
   return (
     <section className="page-content">
-      <PageHeading eyebrow={null} title="Profilim" />
+      <PageHeading title="Profilim" />
       {notice && <div className="success-notice" role="status"><Icon name="check" />{notice}</div>}
-      <div className="profile-grid">
-        <section className="detail-panel profile-section" aria-labelledby="profile-info">
-          <h2 id="profile-info">Hesap bilgileri</h2>
-          <dl className="detail-specs profile-details">
-            <div><dt>Hesap numarası</dt><dd>{user.accountNumber || '—'}</dd></div>
-            <div><dt>Ad soyad</dt><dd>{user.fullName}</dd></div>
-            <div><dt>E-posta</dt><dd>{user.email}</dd></div>
-            <div><dt>Rol</dt><dd>{user.role === 'USER' ? 'Müşteri' : ROLE_LABELS[user.role]}</dd></div>
-          </dl>
+      <div className="split-layout profile">
+        <section aria-labelledby="profile-info">
+          <Initials name={user.fullName} />
+          <h2 id="profile-info">{user.fullName}</h2>
+          <p>{ROLE_LABELS[user.role]}</p>
+          <Facts rows={[['Hesap no', user.accountNumber], ['E-posta', user.email]]} />
         </section>
-
-        <section className="detail-panel profile-section" aria-labelledby="profile-password">
+        <section aria-labelledby="profile-password">
           <h2 id="profile-password">Şifre değiştir</h2>
           {passwordError && <p className="account-error" role="alert">{passwordError}</p>}
           <form className="profile-form" onSubmit={savePassword}>
             <div className="form-field">
               <label htmlFor="profile-current-password">Mevcut şifre</label>
-              <input id="profile-current-password" name="currentPassword" type="password"
+              <PasswordInput id="profile-current-password" name="currentPassword"
                 autoComplete="current-password" maxLength={MAX_PASSWORD_BYTES} required disabled={busy} />
             </div>
             <div className="form-field">
               <label htmlFor="profile-new-password">Yeni şifre</label>
-              <input id="profile-new-password" name="newPassword" type="password" autoComplete="new-password"
+              <PasswordInput id="profile-new-password" name="newPassword" autoComplete="new-password"
                 minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_BYTES} aria-describedby="profile-password-rule"
                 required disabled={busy} />
               <small id="profile-password-rule" className="field-hint">En az {MIN_PASSWORD_LENGTH} karakter kullanın.</small>
             </div>
             <div className="form-field">
               <label htmlFor="profile-password-confirmation">Yeni şifre tekrarı</label>
-              <input id="profile-password-confirmation" name="confirmation" type="password" autoComplete="new-password"
+              <PasswordInput id="profile-password-confirmation" name="confirmation" autoComplete="new-password"
                 maxLength={MAX_PASSWORD_BYTES} required disabled={busy} />
             </div>
-            <button type="submit" className="button button-primary" disabled={busy}>
-              {pending === 'password' ? 'Kaydediliyor…' : 'Şifreyi güncelle'}
-            </button>
+            <div className="button-row">
+              <ActionButton type="submit" tone="primary" icon="lock" disabled={busy}>
+                {pending === 'password' ? 'Kaydediliyor…' : 'Şifreyi güncelle'}
+              </ActionButton>
+            </div>
           </form>
-        </section>
 
         {user.role === 'USER' && (
-          <section className="detail-panel profile-section profile-close" aria-labelledby="profile-close-title">
-            <h2 id="profile-close-title">Hesabımı sil</h2>
+          <details className="closure">
+            <summary><Icon name="trash" size={17} /> Hesabımı sil</summary>
             <p>Hesabınızı sildiğinizde oturumunuz kapanır. Geçmiş servis kayıtları saklanır.</p>
             {closeError && <p className="account-error" role="alert">{closeError}</p>}
             <form ref={closeForm} className="profile-form" onSubmit={requestClosure}>
               <div className="form-field">
                 <label htmlFor="profile-close-password">Silme işlemi için mevcut şifre</label>
-                <input id="profile-close-password" name="currentPassword" type="password" autoComplete="current-password"
+                <PasswordInput id="profile-close-password" name="currentPassword" autoComplete="current-password"
                   maxLength={MAX_PASSWORD_BYTES} required disabled={busy} />
               </div>
-              <button type="submit" className="button account-delete-button" disabled={busy}>
-                {pending === 'close' ? 'Siliniyor…' : 'Hesabımı sil'}
-              </button>
+              <div className="button-row">
+                <ActionButton type="submit" tone="danger" icon="trash" disabled={busy}>
+                  {pending === 'close' ? 'Siliniyor…' : 'Hesabımı sil'}
+                </ActionButton>
+              </div>
             </form>
-          </section>
+          </details>
         )}
+        </section>
       </div>
       {confirmClosure && (
         <ConfirmDialog title="Hesabınız silinsin mi?"

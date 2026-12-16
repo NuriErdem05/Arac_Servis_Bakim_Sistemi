@@ -6,6 +6,9 @@ import com.nurierdem.vehicle_service.dto.CreateUserRequest;
 import com.nurierdem.vehicle_service.dto.RegisterRequest;
 import com.nurierdem.vehicle_service.dto.TemporaryAccountResponse;
 import com.nurierdem.vehicle_service.entity.User;
+import com.nurierdem.vehicle_service.entity.Appointment;
+import com.nurierdem.vehicle_service.enums.AppointmentStatus;
+import com.nurierdem.vehicle_service.repository.AppointmentRepository;
 import com.nurierdem.vehicle_service.enums.UserRole;
 import com.nurierdem.vehicle_service.repository.UserRepository;
 import com.nurierdem.vehicle_service.security.AccountPrincipal;
@@ -26,10 +29,12 @@ import java.util.Locale;
 @Service
 public class AccountService {
     private final UserRepository users;
+    private final AppointmentRepository appointments;
     private final PasswordEncoder passwords;
     private final SecureRandom random = new SecureRandom();
 
-    public AccountService(UserRepository users, PasswordEncoder passwords) {
+    public AccountService(UserRepository users, PasswordEncoder passwords, AppointmentRepository appointments) {
+        this.appointments = appointments;
         this.users = users;
         this.passwords = passwords;
     }
@@ -49,6 +54,7 @@ public class AccountService {
 
     @Transactional
     public void archiveAccount(Long id) {
+        appointments.lockSchedule();
         User user = users.findAccountForUpdate(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Hesap bulunamadı."));
         if (user.getRole() == UserRole.ADMIN) {
@@ -59,6 +65,7 @@ public class AccountService {
 
     @Transactional
     public void closeOwnAccount(AccountPrincipal account, String currentPassword) {
+        appointments.lockSchedule();
         User user = currentAccountForUpdate(account);
         if (user.getRole() != UserRole.USER || user.isMustChangePassword()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bu hesap profilden silinemez.");
@@ -71,6 +78,15 @@ public class AccountService {
         if (!user.isArchived()) {
             user.setArchived(true);
             user.setCredentialVersion(user.getCredentialVersion() + 1);
+            if (user.getRole() == UserRole.STAFF) {
+                List<Appointment> assigned = appointments.findAllByAssignedStaff_IdAndStatusIn(user.getId(),
+                        List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED, AppointmentStatus.ARRIVED));
+                assigned.forEach(item -> item.setAssignedStaff(null));
+            } else {
+                List<Appointment> booked = appointments.findAllByVehicle_Owner_IdAndStatusIn(user.getId(),
+                        List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED));
+                booked.forEach(item -> item.setStatus(AppointmentStatus.CANCELLED));
+            }
         }
     }
 

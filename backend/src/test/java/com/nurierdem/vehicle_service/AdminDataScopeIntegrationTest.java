@@ -105,8 +105,6 @@ class AdminDataScopeIntegrationTest {
     @Test
     void adminCreatesIndependentRecordForOtherVehicleWithoutChangingStaffScope() throws Exception {
         String body = recordJson(second.getId(), null, staff.getId(), 50000);
-        mvc.perform(post("/api/service-records").contentType(APPLICATION_JSON).content(body))
-                .andExpect(status().isForbidden());
         mvc.perform(post("/api/service-records/service").contentType(APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.performedById").value(staff.getId()))
                 .andExpect(jsonPath("$.appointmentId").isEmpty());
@@ -130,12 +128,15 @@ class AdminDataScopeIntegrationTest {
                 .andExpect(status().isCreated());
         Long id = appointments.findAll().getFirst().getId();
         mvc.perform(get("/api/appointments/service/{id}", id)).andExpect(status().isOk());
-        mvc.perform(put("/api/appointments/{id}/staff", id).contentType(APPLICATION_JSON)
-                        .content("{\"staffId\":" + staff.getId() + "}")).andExpect(status().isOk());
         mvc.perform(put("/api/appointments/{id}/status", id).contentType(APPLICATION_JSON)
-                        .content("{\"status\":\"CONFIRMED\"}")).andExpect(status().isOk());
+                        .content("{\"status\":\"CONFIRMED\"}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignedStaffId").value(staff.getId()));
         mvc.perform(get("/api/appointments/service").param("status", "CONFIRMED"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        var confirmed = appointments.findById(id).orElseThrow();
+        confirmed.setAppointmentDateTime(LocalDateTime.now().withSecond(0).withNano(0));
+        confirmed.setSlot(null);
+        appointments.saveAndFlush(confirmed);
         mvc.perform(post("/api/service-records/service").contentType(APPLICATION_JSON)
                         .content(recordJson(second.getId(), id, owner.getId(), 50000)))
                 .andExpect(status().isForbidden());
@@ -174,7 +175,7 @@ class AdminDataScopeIntegrationTest {
 
     private String vehicleJson(String plate, int mileage, int year) {
         return "{\"plate\":\"" + plate + "\",\"brand\":\"Renault\",\"model\":\"Clio\",\"modelYear\":" + year
-                + ",\"fuelType\":\"GASOLINE\",\"engineInfo\":\"1.0 TCe\",\"currentMileage\":" + mileage + "}";
+                + ",\"fuelType\":\"GASOLINE\",\"registrationNumber\":\"AB123456\",\"engineInfo\":\"1.0 TCe\",\"currentMileage\":" + mileage + "}";
     }
 
     private String recordJson(Long vehicle, Long appointment, Long performer, int mileage) {

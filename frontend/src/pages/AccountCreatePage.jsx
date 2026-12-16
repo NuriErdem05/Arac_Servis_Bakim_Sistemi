@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import ActionButton from '../components/ActionButton';
+import Icon from '../components/Icon';
 import PageHeading from '../components/PageHeading';
 import TemporaryPasswordPanel from '../components/TemporaryPasswordPanel';
 import { createAccount } from '../services/accountService';
@@ -29,34 +31,39 @@ export default function AccountCreatePage({ onDone }) {
 
   return (
     <section className="page-content">
-      <PageHeading eyebrow={null} title="Yeni hesap">
-        <a className="button button-secondary" href="#/accounts">Hesaplar</a>
-      </PageHeading>
+      {!temporary && <a className="back-link" href="#/accounts"><Icon name="back" size={17} />Hesaplara dön</a>}
+      <PageHeading title="Yeni hesap" />
       {temporary ? <TemporaryPasswordPanel account={temporary} onDismiss={onDone} /> : (
-        <form className="vehicle-form account-create-form" onSubmit={submit}>
-          {error && <p className="account-error" role="alert">{error}</p>}
-          <fieldset className="form-grid" disabled={busy}>
-            <legend className="sr-only">Hesap bilgileri</legend>
-            <div className="form-field">
-              <label htmlFor="account-name">Ad soyad</label>
-              <input id="account-name" name="fullName" autoComplete="off" maxLength={150} required />
+        <div className="split-layout">
+          <section><h2>Hesap bilgileri</h2>
+            <p>Hesap açıldığında sistem geçici bir şifre oluşturur. Kullanıcı ilk girişte kendi şifresini belirler.</p>
+          </section>
+          <form className="vehicle-form account-create-form" onSubmit={submit}>
+            {error && <p className="account-error" role="alert">{error}</p>}
+            <fieldset className="form-grid" disabled={busy}>
+              <legend className="sr-only">Hesap bilgileri</legend>
+              <div className="form-field">
+                <label htmlFor="account-name">Ad soyad</label>
+                <input id="account-name" name="fullName" autoComplete="off" maxLength={150} required />
+              </div>
+              <div className="form-field">
+                <label htmlFor="account-email">E-posta adresi</label>
+                <input id="account-email" name="email" type="email" autoComplete="off" maxLength={254} required />
+              </div>
+              <div className="form-field">
+                <span>Hesap türü</span>
+                <div className="choice-grid roles" role="radiogroup" aria-label="Hesap türü">
+                  <label><input type="radio" name="role" value="USER" defaultChecked /><Icon name="user" /> Müşteri</label>
+                  <label><input type="radio" name="role" value="STAFF" /><Icon name="users" /> Personel</label>
+                </div>
+              </div>
+            </fieldset>
+            <div className="button-row inline-actions">
+              <ActionButton href="#/accounts">Vazgeç</ActionButton>
+              <ActionButton type="submit" tone="primary" icon="plus" disabled={busy}>{busy ? 'Oluşturuluyor…' : 'Hesabı oluştur'}</ActionButton>
             </div>
-            <div className="form-field">
-              <label htmlFor="account-email">E-posta adresi</label>
-              <input id="account-email" name="email" type="email" autoComplete="off" maxLength={254} required />
-            </div>
-            <div className="form-field">
-              <label htmlFor="account-role">Hesap türü</label>
-              <select id="account-role" name="role" defaultValue="USER" required>
-                <option value="USER">Müşteri</option>
-                <option value="STAFF">Personel</option>
-              </select>
-            </div>
-          </fieldset>
-          <div className="button-row section-actions">
-            <button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Oluşturuluyor…' : 'Hesabı oluştur'}</button>
-          </div>
-        </form>
+          </form>
+        </div>
       )}
     </section>
   );

@@ -1,5 +1,6 @@
 package com.nurierdem.vehicle_service.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.nurierdem.vehicle_service.enums.FuelType;
 
 public record VehicleResponse(
@@ -11,6 +12,10 @@ public record VehicleResponse(
         Integer modelYear,
         FuelType fuelType,
         String engineInfo,
-        Integer currentMileage
+        Integer currentMileage,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Owner owner,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String registrationNumber,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean canViewHistory
 ) {
+    public record Owner(String fullName, String accountNumber) {}
 }
