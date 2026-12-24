@@ -2,17 +2,29 @@
 
 Araç sahipleri servis randevusu alabilir, geçmiş işlemleri ve maliyetleri inceleyebilir, bir sonraki bakıma kaç gün ve kaç kilometre kaldığını görebilir. Servis ekibi aynı uygulamada takvimi yönetir, randevuları onaylar ve yapılan işlemleri kaydeder.
 
-[Roller](#roller) · [Servis süreci](#servis-süreci) · [Bakım takibi](#bakım-takibi) · [Teknik yapı](#teknik-yapı) · [Kurulum](#kurulum) · [Testler](#testler)
+[Roller](#roller) · [Servis süreci](#servis-süreci) · [Kayıt silme](#kayıt-silme) · [Bakım takibi](#bakım-takibi) · [Teknik yapı](#teknik-yapı) · [Kurulum](#kurulum)
 
 ## Roller
 
 | Rol | Yetkiler |
 | --- | --- |
-| **Müşteri** (`USER`) | Kendi araçlarını ekler ve düzenler. Randevu talep eder, saatini değiştirir veya randevuyu iptal eder. Servis geçmişini ve bakım planını görüntüler. |
-| **Personel** (`STAFF`) | Kendi takvimini yönetir. Kendisi veya müşteri adına araç ve randevu ekler. Müşteri taleplerini onaylar, yaptığı işlemleri kaydeder ve düzenler. |
+| **Müşteri** (`USER`) | Kendi araçlarını ekler, düzenler ve bağlı kaydı yoksa siler. Randevu talep eder, saatini değiştirir veya randevuyu iptal eder. Servis geçmişini ve bakım planını görüntüler. |
+| **Personel** (`STAFF`) | Kendi takvimini yönetir. Kendisi veya müşteri adına araç ve randevu ekler. Müşteri taleplerini onaylar, yaptığı işlemleri kaydeder, düzenler ve silebilir. |
 | **Yönetici** (`ADMIN`) | Müşteri ve personel hesaplarını yönetir. Tüm aktif araçlara, takvimlere, randevulara ve servis kayıtlarına erişir. Seçtiği tarih aralığında işlem sayılarını, toplam ve ortalama maliyeti inceler. |
 
-Personelin **Araçlar** listesinde kendi araçları, sisteme eklediği araçlar ve kendisine atanan randevularla ilişkili araçlar yer alır. Personel kendi aracının veya görev aldığı aracın servis geçmişini açabilir. Müşteri adına araç kaydetmek tek başına geçmişe erişim sağlamaz.
+### Personelin araçlara erişimi
+
+Personel, **Araçlar** ekranında üç sekme arasında geçiş yapabilir.
+
+| Sekme | Listelenen araçlar |
+| --- | --- |
+| **Tümü** | Sistemdeki tüm aktif araçlar |
+| **Bana atananlar** | Personelin görev aldığı onaylı veya tamamlanmış randevulara ait araçlar |
+| **Kendi araçlarım** | Personelin adına kayıtlı araçlar |
+
+Personel listeden bir araç seçtiğinde önizlemede araç sahibini, yakıt türünü ve güncel kilometreyi görür. **Araç detayı** sayfasında motor bilgisi de yer alır.
+
+Personel kendi araçlarının servis geçmişini görebilir. Başka bir aracın geçmişine erişebilmesi için o araca ait bir randevunun kendisine atanmış olması gerekir. Bekleyen, onaylı, servise kabul edilmiş veya tamamlanmış randevular bu erişimi sağlar. Müşteri adına araç eklemek tek başına geçmişe erişim sağlamaz.
 
 ## Servis süreci
 
@@ -30,6 +42,22 @@ flowchart LR
 4. Servis ekibi işlem tarihini, kilometreyi, yapılan işi, değişen parçaları ve maliyeti kaydeder. Sistem kayıtla ilişkili randevuyu tamamlar.
 
 Personel, müşteriyle teyit ettiği randevuyu doğrudan onaylı oluşturabilir. Kendi aracına açtığı talebi başka bir yetkili onaylar. Randevusuz gelen bir araç için doğrudan servis kaydı oluşturulabilir. Bu durumda `service_records.appointment_id` alanı boş kalır.
+
+## Kayıt silme
+
+**İptal edilen randevu geçmişte kalır. Silinen kayıt kalıcı olarak kaldırılır.** Silme işlemi için ekrandaki onay penceresinde ilgili kaydı doğrulamak gerekir.
+
+| Kayıt | Kim silebilir? | Hangi koşullarda silinebilir? |
+| --- | --- | --- |
+| Araç | Müşteri kendi aracını, personel ve yönetici tüm aktif araçları silebilir. | Araca bağlı randevu veya servis kaydı bulunmamalıdır. İptal edilmiş bir randevu da silmeyi engeller. |
+| Randevu | Müşteri kendi aracının randevularını, personel ve yönetici tüm araçların randevularını silebilir. | Bekleyen, süresi geçmiş veya iptal edilmiş randevular silinebilir. Gelmeme kaydını yalnızca personel veya yönetici silebilir. |
+| Servis kaydı | İşlemi yapan personel kendi kayıtlarını, yönetici tüm kayıtları silebilir. | Bağlı randevu varsa araçla eşleşmeli ve tamamlanmış olmalıdır. Silme işlemi aynı araç için ikinci bir açık servis kabulü oluşturmamalıdır. |
+
+**Araç silmek için** listeden aracı seçin ve **Araç detayı → Aracı sil** yolunu izleyin. Silme düğmesi yalnızca detay sayfasında bulunur.
+
+**Randevu silmek için** onaylı veya servise kabul edilmiş randevuyu önce iptal edin. Servise kabul edilmiş bir randevuyu yalnızca servis ekibi iptal edebilir. Tamamlanmış ya da servis kaydı bulunan randevular doğrudan silinemez.
+
+**Servis kaydı silindiğinde** sistem kilometreyi kalan servis kayıtlarına ve bildirilen kilometreye göre yeniden hesaplar. Bakım planı kalan periyodik bakım kayıtlarına göre güncellenir. Varsa bağlı randevu yeniden açılır. Araç daha önce servise kabul edilmişse sistem kabul bilgisini korur. Aksi hâlde randevu onaylı duruma döner.
 
 ## Bakım takibi
 
@@ -68,12 +96,14 @@ Araç 23 Aralık 2027’de hâlâ 125.000 km’deyse yıllık süre dolmuştur. 
 
 Spring Security, JWT ile gelen isteklerde hesabın güncel rolünü ve oturum sürümünü kontrol eder. Parolalar BCrypt ile özetlenir. Yönetici tarafından oluşturulan hesaplarda kullanıcı ilk girişte geçici şifresini değiştirir.
 
-### Kilometre ve bakım API'si
+### Araçlar ve bakım
 
 | İstek | İşlev |
 | --- | --- |
 | `GET /api/vehicles` | Oturum açan kullanıcının erişebildiği araçları listeler. |
 | `GET /api/vehicles/{id}` | Araç bilgilerini, güncel kilometreyi ve biliniyorsa `mileageUpdatedOn` tarihini döndürür. |
+| `GET /api/vehicles/service/catalog` | Personel için tüm aktif araçları sahip adı, yakıt türü ve kilometre bilgisiyle listeler. |
+| `GET /api/vehicles/service/catalog/{id}` | Personelin yetkisine göre araç detaylarını ve servis geçmişine erişim bilgisini döndürür. |
 | `PUT /api/vehicles/{id}/mileage` | Kilometreyi günceller ve aracın güncel bilgilerini döndürür. |
 | `GET /api/vehicles/{id}/maintenance-plan?ownerId={ownerId}` | Müşterinin kendi aracına ait bakım planını döndürür. |
 | `GET /api/vehicles/service/{id}/maintenance-plan` | Yöneticinin seçtiği aracın bakım planını döndürür. |
@@ -95,6 +125,16 @@ Kilometreyi güncellemek için isteğe `Authorization: Bearer <token>` ve `Conte
   "fieldErrors": {}
 }
 ```
+
+### Silme istekleri
+
+| İstek | İşlev |
+| --- | --- |
+| `DELETE /api/vehicles/{id}` | Bağlı kaydı bulunmayan aracı siler. |
+| `DELETE /api/appointments/{id}` | Durumu silmeye uygun randevuyu siler. |
+| `DELETE /api/service-records/service/{id}` | Servis kaydını siler ve varsa bağlı randevuyu yeniden açar. |
+
+Başarılı silme işlemlerinde API, yanıt gövdesi olmadan `204 No Content` döndürür. Örneğin araca bağlı bir servis kaydı varsa araç silme isteği `409 Conflict` ile sonuçlanır ve kayıtlar korunur.
 
 ## Kurulum
 
@@ -163,30 +203,6 @@ RETURNING full_name, role, account_number;
 ```
 
 Tek bir satır döndüğünü kontrol edin. Yönetici hesabıyla yeniden giriş yaparak **Hesaplar → Yeni hesap** üzerinden personel oluşturun. Personel ilk girişte şifresini belirledikten sonra **Randevu takvimi** üzerinden saat açabilir. Müşteri, aracını plaka ve ruhsat belge seri numarasıyla kaydettikten sonra uygun bir saat seçebilir.
-
-## Testler
-
-**Backend** için `backend` dizininde birim testlerini çalıştırın.
-
-```powershell
-.\mvnw.cmd test
-```
-
-> [!WARNING]
-> Entegrasyon testleri tabloları oluşturup siler. Yalnızca testlere ayrılmış boş bir PostgreSQL veritabanı kullanın. Uygulama veritabanını bu komuta vermeyin.
-
-Entegrasyon testlerini de çalıştırmak için `vehicle_service_test` veritabanını önceden oluşturun. Testler `backend_test` kullanıcısı ve boş parola ile bağlantı kurar. Bu kullanıcının test veritabanında tablo oluşturma ve silme yetkisi olmalıdır. Bu bağlantı ayarını yalnızca izole bir test ortamında kullanın. `test.db.url` verilmediğinde veritabanı testleri atlanır.
-
-```powershell
-.\mvnw.cmd "-Dtest.db.url=jdbc:postgresql://127.0.0.1:5432/vehicle_service_test" test
-```
-
-**Frontend** için `frontend` dizininde kod denetimini ve üretim derlemesini çalıştırın.
-
-```powershell
-npm.cmd run lint
-npm.cmd run build
-```
 
 ---
 
