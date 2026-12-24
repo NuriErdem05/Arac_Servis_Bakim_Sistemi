@@ -39,7 +39,7 @@ function VehiclePanes({ rows, scope, isStaff, empty }) {
 export default function VehicleListPage({ scope = 'owner', user }) {
   const service = scope === 'service';
   const isStaff = user.role === 'STAFF';
-  const { data, loading, error, retry } = useVehicles(undefined, scope);
+  const { data, loading, error, retry } = useVehicles();
   const [search, setSearch] = useState('');
   const [brand, setBrand] = useState('');
   const [sort, setSort] = useState('newest');

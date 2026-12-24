@@ -9,6 +9,7 @@ import com.nurierdem.vehicle_service.entity.Vehicle;
 import com.nurierdem.vehicle_service.enums.AppointmentStatus;
 import com.nurierdem.vehicle_service.enums.UserRole;
 import com.nurierdem.vehicle_service.repository.AppointmentRepository;
+import com.nurierdem.vehicle_service.repository.ServiceRecordRepository;
 import com.nurierdem.vehicle_service.repository.UserRepository;
 import com.nurierdem.vehicle_service.repository.VehicleRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import com.nurierdem.vehicle_service.dto.UpdateVehicleRequest;
 
+import java.time.LocalDate;
 import java.time.Year;
 import java.util.List;
 import java.util.Locale;
@@ -29,11 +31,12 @@ public class VehicleService {
 
     private final VehicleRepository vehicleRepository;
     private final UserRepository userRepository;
-
+    private final ServiceRecordRepository serviceRecords;
     private final AppointmentRepository appointments;
 
     public VehicleService(VehicleRepository vehicleRepository, UserRepository userRepository,
-                          AppointmentRepository appointments) {
+                          AppointmentRepository appointments, ServiceRecordRepository serviceRecords) {
+        this.serviceRecords = serviceRecords;
         this.appointments = appointments;
         this.vehicleRepository = vehicleRepository;
         this.userRepository = userRepository;
@@ -84,8 +87,7 @@ public class VehicleService {
         vehicle.setModelYear(request.modelYear());
         vehicle.setFuelType(request.fuelType());
         vehicle.setEngineInfo(request.engineInfo() == null ? null : request.engineInfo().trim());
-        vehicle.setCurrentMileage(request.currentMileage());
-        vehicle.setReportedMileage(request.currentMileage());
+        recordMileage(vehicle, request.currentMileage());
 
         try {
             Vehicle savedVehicle = vehicleRepository.saveAndFlush(vehicle);
@@ -96,34 +98,40 @@ public class VehicleService {
     }
 
     @Transactional(readOnly = true)
-    public List<VehicleResponse> getServiceVehicles() {
-        return vehicleRepository.findAllByArchivedFalseOrderByIdDesc()
-                .stream().map(this::toResponse).toList();
+    public List<VehicleResponse> getVisibleVehicles(UserInfo operator) {
+        return switch (operator.role()) {
+            case USER -> getVehiclesByOwner(operator.id());
+            case ADMIN -> serviceList(vehicleRepository.findAllByArchivedFalseOrderByIdDesc(), operator);
+            case STAFF -> serviceList(vehicleRepository.findVisibleToStaff(operator.id(), STAFF_ASSIGNMENT_STATUSES), operator);
+        };
+    }
+
+    private List<VehicleResponse> serviceList(List<Vehicle> vehicles, UserInfo operator) {
+        return vehicles.stream().map(vehicle -> toResponse(vehicle, null, null, null,
+                AppointmentService.canCreateFor(operator, vehicle.getOwner()), null)).toList();
     }
 
     @Transactional(readOnly = true)
     public VehicleResponse getServiceVehicle(Long id) {
+        return toDetailResponse(findServiceVehicle(id), null);
+    }
+
+    Vehicle findServiceVehicle(Long id) {
         requirePositiveVehicleId(id);
-        Vehicle vehicle = vehicleRepository.findByIdAndArchivedFalse(id)
+        return vehicleRepository.findByIdAndArchivedFalse(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Aktif araç bulunamadı."));
-        return toDetailResponse(vehicle, null);
     }
 
     @Transactional(readOnly = true)
-    public VehicleResponse lookupServiceVehicle(String plate) {
+    public VehicleResponse lookupServiceVehicle(String plate, UserInfo operator) {
         String normalized = plate.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
         Vehicle vehicle = vehicleRepository.findByPlateAndArchivedFalse(normalized)
                 .filter(item -> !item.getOwner().isArchived())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aktif araç bulunamadı."));
         User owner = vehicle.getOwner();
-        return toResponse(vehicle, new VehicleResponse.Owner(owner.getFullName(), owner.getAccountNumber()), null, null);
-    }
-
-    @Transactional(readOnly = true)
-    public List<VehicleResponse> getStaffVehicles(Long staffId) {
-        return vehicleRepository.findVisibleToStaff(staffId, STAFF_ASSIGNMENT_STATUSES)
-                .stream().map(this::toResponse).toList();
+        return toResponse(vehicle, new VehicleResponse.Owner(owner.getFullName(), owner.getAccountNumber()),
+                null, null, AppointmentService.canCreateFor(operator, owner), null);
     }
 
     @Transactional(readOnly = true)
@@ -132,18 +140,24 @@ public class VehicleService {
         Vehicle vehicle = vehicleRepository.findVisibleToStaffById(id, staffId, STAFF_ASSIGNMENT_STATUSES)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.FORBIDDEN, "Bu araç görev kapsamınızda değil."));
-        boolean canViewHistory = appointments.existsByVehicle_IdAndAssignedStaff_IdAndStatusIn(
-                id, staffId, STAFF_ASSIGNMENT_STATUSES);
-        return toDetailResponse(vehicle, canViewHistory);
+        return toDetailResponse(vehicle, canViewStaffHistory(vehicle, staffId));
+    }
+
+    boolean canViewStaffHistory(Vehicle vehicle, Long staffId) {
+        return !vehicle.isArchived() && (vehicle.getOwner().getId().equals(staffId)
+                || appointments.existsByVehicle_IdAndAssignedStaff_IdAndStatusIn(
+                        vehicle.getId(), staffId, STAFF_ASSIGNMENT_STATUSES));
     }
 
     @Transactional
     public VehicleResponse updateServiceVehicle(Long id, UpdateVehicleRequest request) {
         requirePositiveVehicleId(id);
-        Vehicle vehicle = vehicleRepository.findActiveByIdForUpdate(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Aktif araç bulunamadı."));
-        return applyUpdate(vehicle, request);
+        return applyUpdate(findServiceVehicleForUpdate(id), request);
+    }
+
+    private Vehicle findServiceVehicleForUpdate(Long id) {
+        return vehicleRepository.findActiveByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aktif araç bulunamadı."));
     }
 
     @Transactional(readOnly = true)
@@ -175,6 +189,25 @@ public class VehicleService {
         return applyUpdate(vehicle, request);
     }
 
+    @Transactional
+    public VehicleResponse updateMileage(Long id, int mileage, UserInfo operator) {
+        requirePositiveVehicleId(id);
+        Vehicle vehicle = operator.role() == UserRole.ADMIN
+                ? findServiceVehicleForUpdate(id)
+                : findActiveVehicleForUpdate(id, operator.id());
+        recordMileage(vehicle, mileage);
+        return toDetailResponse(vehicle, operator.role() == UserRole.STAFF ? Boolean.TRUE : null);
+    }
+
+    private void recordMileage(Vehicle vehicle, int mileage) {
+        if (vehicle.getCurrentMileage() != null && mileage < vehicle.getCurrentMileage()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kilometre mevcut değerden küçük olamaz.");
+        }
+        vehicle.setReportedMileage(mileage);
+        vehicle.setReportedMileageDate(LocalDate.now());
+        vehicle.setCurrentMileage(mileage);
+    }
+
     private boolean canRegisterFor(UserInfo operator, User owner) {
         if (operator.id().equals(owner.getId())) {
             return true;
@@ -199,10 +232,6 @@ public class VehicleService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Model yılı gelecek yıldan büyük olamaz.");
         }
 
-        if (request.currentMileage() < vehicle.getCurrentMileage()){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kilometre mevcut değerden küçük olamaz.");
-        }
-
         vehicle.setPlate(normalizedPlate);
         vehicle.setRegistrationNumber(request.registrationNumber().replace(" ", "").toUpperCase(Locale.ROOT));
         vehicle.setBrand(request.brand().trim());
@@ -210,10 +239,9 @@ public class VehicleService {
         vehicle.setModelYear(request.modelYear());
         vehicle.setFuelType(request.fuelType());
         vehicle.setEngineInfo(request.engineInfo() == null ? null : request.engineInfo().trim());
-        if (request.currentMileage() > vehicle.getCurrentMileage()) {
-            vehicle.setReportedMileage(request.currentMileage());
+        if (!request.currentMileage().equals(vehicle.getCurrentMileage())) {
+            recordMileage(vehicle, request.currentMileage());
         }
-        vehicle.setCurrentMileage(request.currentMileage());
 
         try {
             Vehicle updatedVehicle = vehicleRepository.saveAndFlush(vehicle);
@@ -223,7 +251,7 @@ public class VehicleService {
         }
     }
 
-    private Vehicle findActiveVehicle(Long id, Long ownerId){
+    Vehicle findActiveVehicle(Long id, Long ownerId){
         if (id == null || ownerId == null || id <= 0 || ownerId <= 0){
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Araç ve kullanıcı kimlikleri pozitif olmalıdır.");
         }
@@ -253,17 +281,29 @@ public class VehicleService {
     }
 
     private VehicleResponse toResponse(Vehicle vehicle){
-        return toResponse(vehicle, null, null, null);
+        return toResponse(vehicle, null, null, null, null, null);
     }
 
     private VehicleResponse toDetailResponse(Vehicle vehicle, Boolean canViewHistory) {
         User owner = vehicle.getOwner();
         return toResponse(vehicle, new VehicleResponse.Owner(owner.getFullName(), owner.getAccountNumber()),
-                vehicle.getRegistrationNumber(), canViewHistory);
+                vehicle.getRegistrationNumber(), canViewHistory, null, latestReadingDate(vehicle));
+    }
+
+    private LocalDate latestReadingDate(Vehicle vehicle) {
+        LocalDate manual = vehicle.getCurrentMileage().equals(vehicle.getReportedMileage())
+                ? vehicle.getReportedMileageDate() : null;
+        if (LocalDate.now().equals(manual)) {
+            return manual;
+        }
+        return serviceRecords.latestMileageDate(vehicle.getId(), vehicle.getCurrentMileage())
+                .filter(date -> manual == null || date.isAfter(manual))
+                .orElse(manual);
     }
 
     private VehicleResponse toResponse(Vehicle vehicle, VehicleResponse.Owner owner,
-                                       String registrationNumber, Boolean canViewHistory) {
+                                       String registrationNumber, Boolean canViewHistory, Boolean canCreateAppointment,
+                                       LocalDate mileageUpdatedOn) {
         return new VehicleResponse(
                 vehicle.getId(),
                 vehicle.getOwner().getId(),
@@ -273,8 +313,8 @@ public class VehicleService {
                 vehicle.getModelYear(),
                 vehicle.getFuelType(),
                 vehicle.getEngineInfo(),
-                vehicle.getCurrentMileage(),
-                owner, registrationNumber, canViewHistory
+                vehicle.getCurrentMileage(), mileageUpdatedOn,
+                owner, registrationNumber, canViewHistory, canCreateAppointment
         );
     }
 }

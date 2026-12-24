@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { getVehicles, getServiceVehicle } from '../services/vehicleService';
+import { getVehicles, getVehicle } from '../services/vehicleService';
 import { getVehicleHistory, getOwnerVehicleHistory, getStaffVehicleHistory } from '../services/serviceRecordService';
 import { useResource } from '../hooks/useResource';
 import { formatPlate } from '../utils/vehicle';
@@ -69,7 +69,7 @@ function History({ id, user, isOwner, navigate }) {
       return { vehicles, vehicle, records };
     }
     const [vehicle, records] = await Promise.all([
-      getServiceVehicle(id, signal),
+      getVehicle(id, signal),
       user.role === 'STAFF' ? getStaffVehicleHistory(id, user.id, signal) : getVehicleHistory(id, signal),
     ]);
     return { vehicle, records };

@@ -144,7 +144,8 @@ function AuthenticatedApp({ user, route, navigate, onLogout, onAccountClosed }) 
   } else if (route.page === 'dashboard') page = <AdminHomePage />;
   else if (route.page === 'list') page = <VehicleListPage scope={route.scope} user={user} />;
   else if (route.page === 'create') page = <VehicleCreatePage user={user} scope={route.scope} onSaved={onSaved} />;
-  else if (route.page === 'detail') page = <VehicleDetailPage key={route.id} id={route.id} scope={route.scope} isStaff={user.role === 'STAFF'} />;
+  else if (route.page === 'detail') page = <VehicleDetailPage key={route.id} id={route.id} scope={route.scope}
+    isStaff={user.role === 'STAFF'} userId={user.id} onNotice={setNotice} />;
   else if (route.page === 'edit') page = <VehicleEditPage key={route.id} id={route.id} scope={route.scope} onSaved={onSaved} />;
   else if (route.page === 'history' || (route.page === 'records' && user.role === 'USER')) {
     page = <VehicleHistoryPage id={route.id} user={user} appointmentId={route.query.get('appointmentId')} navigate={navigate} />;

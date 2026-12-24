@@ -3,7 +3,7 @@ import Icon from '../components/Icon';
 import VehicleLookup from '../components/VehicleLookup';
 import { useResource } from '../hooks/useResource';
 import { useRecordAppointment } from '../hooks/useRecordAppointment';
-import { getServiceVehicles } from '../services/vehicleService';
+import { getVehicles } from '../services/vehicleService';
 import { getScopedAppointments } from '../services/appointmentService';
 import { getCalendarStaff } from '../services/calendarService';
 import { staffOptions } from '../utils/account';
@@ -29,7 +29,7 @@ async function loadOptions(user, recordId, signal) {
   if (recordId) return { record: await getServiceRecord(recordId, signal), appointments: [], vehicles: [], staff: [] };
   const isStaff = user.role === 'STAFF';
   const [vehicles, appointments, staff] = await Promise.all([
-    getServiceVehicles(signal),
+    getVehicles(signal),
     getScopedAppointments(user, signal),
     isStaff ? [] : getCalendarStaff(signal),
   ]);

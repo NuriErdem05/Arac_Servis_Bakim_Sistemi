@@ -3,7 +3,7 @@ import ActionButton from '../components/ActionButton';
 import VehicleLookup from '../components/VehicleLookup';
 import Icon from '../components/Icon';
 import { useResource } from '../hooks/useResource';
-import { getServiceVehicles, getVehicles } from '../services/vehicleService';
+import { getVehicles } from '../services/vehicleService';
 import { createAppointment } from '../services/appointmentService';
 import { getAvailableSlots } from '../services/calendarService';
 import { formatPlate } from '../utils/vehicle';
@@ -18,8 +18,9 @@ export default function AppointmentCreatePage({ query, onSaved, user }) {
   const isStaff = user.role === 'STAFF';
   const canManage = user.role !== 'USER';
   const [found, setFound] = useState(null);
-  const { data, loading, error, retry } = useResource(canManage ? getServiceVehicles : getVehicles);
-  const vehicles = found ? [found, ...(data || []).filter((item) => item.id !== found.id)] : data || [];
+  const { data, loading, error, retry } = useResource(getVehicles);
+  const eligible = (data || []).filter((item) => item.canCreateAppointment !== false);
+  const vehicles = found ? [found, ...eligible.filter((item) => item.id !== found.id)] : eligible;
   const mayConfirm = (vehicle) => Boolean(vehicle) && canManage && (!isStaff || vehicle.ownerId !== user.id);
   const availability = useResource(getAvailableSlots);
   const slots = [...(availability.data ?? [])].sort((a, b) => a.start.localeCompare(b.start));
@@ -82,7 +83,7 @@ export default function AppointmentCreatePage({ query, onSaved, user }) {
     <section className="page-content form-page">
       <a className="back-link" href="#/appointments"><Icon name="back" size={17} />Randevulara dön</a>
       <PageHeading title="Randevu oluştur" />
-      {isStaff && <VehicleLookup onFound={setFound} />}
+      {isStaff && <VehicleLookup forAppointment onFound={setFound} />}
       {loading || error ? <AsyncState loading={loading} error={error} retry={retry} />
         : !vehicles.length ? (
           <div className="empty-state">

@@ -6,7 +6,7 @@ import Icon from '../components/Icon';
 
 export default function VehicleEditPage({ id, onSaved, scope = 'owner' }) {
   const basePath = scope === 'service' ? '/service/vehicles' : '/vehicles';
-  const { data: vehicle, loading, error, retry } = useVehicles(id, scope);
+  const { data: vehicle, loading, error, retry } = useVehicles(id);
 
   async function handleSave(values) {
     await (scope === 'service' ? updateServiceVehicle : updateVehicle)(id, values);

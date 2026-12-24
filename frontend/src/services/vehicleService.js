@@ -18,13 +18,13 @@ function vehiclePath(id) {
 }
 
 export async function getVehicles(signal) {
-  const data = await apiRequest(`/vehicles?ownerId=${getOwnerId()}`, { signal });
+  const data = await apiRequest('/vehicles', { signal });
   if (!Array.isArray(data)) throw new Error('Araç listesi beklenen biçimde alınamadı.');
   return data;
 }
 
 export async function getVehicle(id, signal) {
-  const data = await apiRequest(`${vehiclePath(id)}?ownerId=${getOwnerId()}`, { signal });
+  const data = await apiRequest(vehiclePath(id), { signal });
   if (!data || typeof data !== 'object' || data.id == null) {
     throw new Error('Araç bilgileri beklenen biçimde alınamadı.');
   }
@@ -55,19 +55,6 @@ export function updateVehicle(id, vehicle) {
   });
 }
 
-export async function getServiceVehicles(signal) {
-  const data = await apiRequest('/vehicles/service', { signal });
-  if (!Array.isArray(data)) throw new Error('Servis araçları beklenen biçimde alınamadı.');
-  return data;
-}
-
-export async function getServiceVehicle(id, signal) {
-  vehiclePath(id);
-  const data = await apiRequest(`/vehicles/service/${Number(id)}`, { signal });
-  if (!data || typeof data !== 'object' || data.id == null) throw new Error('Araç bilgileri beklenen biçimde alınamadı.');
-  return data;
-}
-
 export function updateServiceVehicle(id, vehicle) {
   vehiclePath(id);
   return apiRequest(`/vehicles/service/${Number(id)}`, { method: 'PUT', body: vehicle });
@@ -79,4 +66,8 @@ export function getVehicleMaintenancePlan(id, scope, signal) {
     ? `/vehicles/service/${Number(id)}/maintenance-plan`
     : `${path}/maintenance-plan?ownerId=${getOwnerId()}`;
   return apiRequest(endpoint, { signal });
+}
+
+export function updateMileage(id, currentMileage) {
+  return apiRequest(vehiclePath(id) + '/mileage', { method: 'PUT', body: { currentMileage } });
 }

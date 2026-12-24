@@ -1,6 +1,7 @@
 package com.nurierdem.vehicle_service.repository;
 
 import com.nurierdem.vehicle_service.entity.ServiceRecord;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -21,7 +22,13 @@ public interface ServiceRecordRepository extends JpaRepository<ServiceRecord, Lo
             order by service_date desc, mileage desc, id desc
             limit 1
             """, nativeQuery = true)
-    Optional<ServiceRecord> findLatestPeriodicMaintenance(Long vehicleId);
+    Optional<ServiceRecord> findLatestPeriodicMaintenance(@Param("vehicleId") Long vehicleId);
+
+    @Query("""
+            select max(r.serviceDate) from ServiceRecord r
+            where r.vehicle.id = :vehicleId and r.mileage = :mileage
+            """)
+    Optional<LocalDate> latestMileageDate(@Param("vehicleId") Long vehicleId, @Param("mileage") int mileage);
 
     boolean existsByAppointment_Id(Long appointmentId);
 

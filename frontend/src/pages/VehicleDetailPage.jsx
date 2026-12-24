@@ -3,15 +3,16 @@ import { formatNumber, formatPlate, fuelLabel } from '../utils/vehicle';
 import ActionButton from '../components/ActionButton';
 import AsyncState from '../components/AsyncState';
 import Icon from '../components/Icon';
+import VehicleMileage from '../components/VehicleMileage';
 import MaintenancePlanPanel from '../components/MaintenancePlanPanel';
 import PageHeading from '../components/PageHeading';
 import { Facts } from '../components/Workspace';
 
-export default function VehicleDetailPage({ id, scope = 'owner', isStaff = false, preview = false }) {
+export default function VehicleDetailPage({ id, scope = 'owner', isStaff = false, preview = false, userId, onNotice }) {
   const service = scope === 'service';
   const basePath = service ? '/service/vehicles' : '/vehicles';
   const path = '#' + basePath + '/' + id;
-  const { data: vehicle, loading, error, retry } = useVehicles(id, scope);
+  const { data: vehicle, setData: setVehicle, loading, error, retry } = useVehicles(id);
   const backLabel = isStaff ? 'Araçlara dön' : service ? 'Servis araçlarına dön' : 'Araçlarıma dön';
   const ownerName = vehicle?.owner?.fullName || 'Sahip bilgisi bulunmuyor';
   const mileage = formatNumber(vehicle?.currentMileage) + ' km';
@@ -42,7 +43,11 @@ export default function VehicleDetailPage({ id, scope = 'owner', isStaff = false
     {loading || error ? <AsyncState loading={loading} error={error} retry={retry} /> : vehicle && <>
       <div className="spread headline">
         {identity}
-        <div className="total"><Icon name="gauge" size={44} /><span>Güncel kilometre<strong>{mileage}</strong></span></div>
+        <VehicleMileage vehicle={vehicle} editable={!isStaff || vehicle.ownerId === userId}
+          onSaved={(updated) => {
+            setVehicle(updated);
+            onNotice('Kilometre güncellendi.');
+          }} />
       </div>
       <div className="columns">
         <div>
@@ -56,7 +61,7 @@ export default function VehicleDetailPage({ id, scope = 'owner', isStaff = false
         {isStaff ? <div>
           <h2>Teknik bilgiler</h2>
           <Facts rows={technical} />
-        </div> : <MaintenancePlanPanel vehicleId={id} scope={scope} />}
+        </div> : <MaintenancePlanPanel key={vehicle.currentMileage} vehicleId={id} scope={scope} />}
       </div>
       {(!isStaff || vehicle.canViewHistory) && <div className="button-row inline-actions">
         {!isStaff && <ActionButton tone="primary" icon="edit" href={path + '/edit'}>Bilgileri düzenle</ActionButton>}

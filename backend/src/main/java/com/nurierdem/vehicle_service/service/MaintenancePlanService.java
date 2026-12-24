@@ -3,7 +3,7 @@ package com.nurierdem.vehicle_service.service;
 import com.nurierdem.vehicle_service.dto.MaintenancePlanResponse;
 import com.nurierdem.vehicle_service.dto.MaintenancePlanResponse.Schedule;
 import com.nurierdem.vehicle_service.dto.MaintenancePlanResponse.Status;
-import com.nurierdem.vehicle_service.dto.VehicleResponse;
+import com.nurierdem.vehicle_service.entity.Vehicle;
 import com.nurierdem.vehicle_service.entity.ServiceRecord;
 import com.nurierdem.vehicle_service.repository.ServiceRecordRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,18 +41,18 @@ public class MaintenancePlanService {
     }
 
     public MaintenancePlanResponse getOwnerPlan(Long vehicleId, Long ownerId) {
-        return getPlan(vehicleService.getVehicleById(vehicleId, ownerId));
+        return getPlan(vehicleService.findActiveVehicle(vehicleId, ownerId));
     }
 
     public MaintenancePlanResponse getServicePlan(Long vehicleId) {
-        return getPlan(vehicleService.getServiceVehicle(vehicleId));
+        return getPlan(vehicleService.findServiceVehicle(vehicleId));
     }
 
-    private MaintenancePlanResponse getPlan(VehicleResponse vehicle) {
+    private MaintenancePlanResponse getPlan(Vehicle vehicle) {
         LocalDate today = LocalDate.now();
         Schedule schedule = recordRepository
-                .findLatestPeriodicMaintenance(vehicle.id())
-                .map(record -> calculate(record, vehicle.currentMileage(), today))
+                .findLatestPeriodicMaintenance(vehicle.getId())
+                .map(record -> calculate(record, vehicle.getCurrentMileage(), today))
                 .orElse(null);
         return new MaintenancePlanResponse(
                 intervalMonths, intervalKilometers, REMINDER_DAYS, REMINDER_KILOMETERS, schedule);

@@ -22,5 +22,5 @@ export function useResource(loader) {
     load();
     return () => controller.abort();
   }, [loader, attempt]);
-  return { data, loading, error, retry: () => setAttempt((value) => value + 1) };
+  return { data, setData, loading, error, retry: () => setAttempt((value) => value + 1) };
 }

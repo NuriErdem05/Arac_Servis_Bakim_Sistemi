@@ -3,7 +3,7 @@ import ActionButton from './ActionButton';
 import { lookupServiceVehicle } from '../services/vehicleService';
 import { normalizePlate } from '../utils/vehicle';
 
-export default function VehicleLookup({ onFound }) {
+export default function VehicleLookup({ onFound, forAppointment = false }) {
   const [plate, setPlate] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -24,6 +24,10 @@ export default function VehicleLookup({ onFound }) {
     setBusy(true);
     try {
       const vehicle = await lookupServiceVehicle(normalized);
+      if (forAppointment && vehicle.canCreateAppointment === false) {
+        setError('Yalnızca kendi aracınız veya bir müşterinin aracı için randevu oluşturabilirsiniz.');
+        return;
+      }
       onFound(vehicle);
       setMessage(vehicle.plate + ' araç seçeneklerine eklendi.');
     } catch (failure) {

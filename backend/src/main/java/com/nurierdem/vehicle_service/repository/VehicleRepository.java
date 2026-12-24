@@ -3,6 +3,7 @@ package com.nurierdem.vehicle_service.repository;
 import com.nurierdem.vehicle_service.entity.Vehicle;
 import com.nurierdem.vehicle_service.enums.AppointmentStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface VehicleRepository extends JpaRepository<Vehicle,Long> {
+    @EntityGraph(attributePaths = "owner")
     List<Vehicle> findAllByArchivedFalseOrderByIdDesc();
 
     Optional<Vehicle> findByIdAndArchivedFalse(Long id);
@@ -25,7 +27,7 @@ public interface VehicleRepository extends JpaRepository<Vehicle,Long> {
             )
             """;
 
-    @Query("select v from Vehicle v where " + STAFF_SCOPE + " order by v.id desc")
+    @Query("select v from Vehicle v join fetch v.owner where " + STAFF_SCOPE + " order by v.id desc")
     List<Vehicle> findVisibleToStaff(@Param("staffId") Long staffId,
                                      @Param("statuses") List<AppointmentStatus> statuses);
 

@@ -1,13 +1,12 @@
-import { apiRequest } from './apiClient';
+import { getVehicles } from './vehicleService';
 import { getAppointments } from './appointmentService';
 import { getServiceRecords } from './serviceRecordService';
 
 export async function getDashboardData(signal) {
   const [vehicles, appointments] = await Promise.all([
-    apiRequest('/vehicles/service', { signal }),
+    getVehicles(signal),
     getAppointments(signal),
   ]);
-  if (!Array.isArray(vehicles)) throw new Error('Araç listesi beklenen biçimde alınamadı.');
   return { vehicles, appointments };
 }
 

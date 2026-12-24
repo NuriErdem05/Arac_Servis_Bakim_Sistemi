@@ -1,0 +1,30 @@
+.vehicle-mileage { max-width: 100%; }
+.vehicle-mileage > div { min-width: 0; }
+.mileage-caption { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 14px; }
+.vehicle-mileage small { display: block; margin-top: 5px; font-size: 13px; }
+.mileage-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border: 1px solid #d4d8dc;
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--surface);
+  font-weight: 600;
+  font-size: 13px;
+}
+.mileage-edit:hover { background: #e9ebee; border-color: #a8afb6; }
+.mileage-dialog p { margin: 8px 0 24px; font-size: 14px; color: #52595e; }
+.mileage-dialog .confirm-dialog-actions { margin-top: 24px; }
+.mileage-dialog .field-hint, .mileage-dialog .field-error { line-height: 1.5; font-size: 13px; }
+.mileage-dialog input[aria-invalid="true"] { border-color: var(--danger); }
+@media (max-width: 580px) {
+  .vehicle-mileage { width: 100%; gap: 12px; }
+  .vehicle-mileage > div { flex: 1; }
+  .mileage-edit { min-height: 36px; }
+}
+@media (max-width: 360px) {
+  .vehicle-mileage > svg { display: none; }
+  .mileage-dialog .button { padding-inline: 10px; }
+}

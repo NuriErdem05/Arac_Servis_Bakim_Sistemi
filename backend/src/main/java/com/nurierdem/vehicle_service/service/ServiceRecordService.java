@@ -20,9 +20,7 @@ import java.util.Objects;
 
 @Service
 public class ServiceRecordService {
-    private static final List<AppointmentStatus> HISTORY_STATUSES = List.of(
-            AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED, AppointmentStatus.ARRIVED, AppointmentStatus.COMPLETED);
-
+    private final VehicleService vehicleService;
     private final ServiceRecordRepository serviceRecordRepository;
     private final VehicleRepository vehicleRepository;
     private final AppointmentRepository appointmentRepository;
@@ -32,12 +30,14 @@ public class ServiceRecordService {
             ServiceRecordRepository serviceRecordRepository,
             VehicleRepository vehicleRepository,
             AppointmentRepository appointmentRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            VehicleService vehicleService
     ) {
         this.serviceRecordRepository = serviceRecordRepository;
         this.vehicleRepository = vehicleRepository;
         this.appointmentRepository = appointmentRepository;
         this.userRepository = userRepository;
+        this.vehicleService = vehicleService;
     }
 
     @Transactional
@@ -154,10 +154,8 @@ public class ServiceRecordService {
     @Transactional(readOnly = true)
     public List<ServiceRecordResponse> getStaffHistory(Long vehicleId, Long staffId) {
         findUser(staffId);
-        findVehicle(vehicleId);
-        boolean assigned = appointmentRepository.existsByVehicle_IdAndAssignedStaff_IdAndStatusIn(
-                vehicleId, staffId, HISTORY_STATUSES);
-        if (!assigned) {
+        Vehicle vehicle = findVehicle(vehicleId);
+        if (!vehicleService.canViewStaffHistory(vehicle, staffId)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN, "Bu araç görev kapsamınızda değil.");
         }

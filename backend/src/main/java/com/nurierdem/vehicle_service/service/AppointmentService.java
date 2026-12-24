@@ -38,6 +38,15 @@ public class AppointmentService {
         this.users = users;
     }
 
+    static boolean canCreateFor(UserInfo operator, User owner) {
+        return !owner.isArchived() && (operator.id().equals(owner.getId()) || canConfirmOnCreation(operator, owner));
+    }
+
+    private static boolean canConfirmOnCreation(UserInfo operator, User owner) {
+        return operator.role() == UserRole.ADMIN
+                || operator.role() == UserRole.STAFF && owner.getRole() == UserRole.USER;
+    }
+
     @Transactional
     public AppointmentResponse createAppointment(CreateAppointmentRequest request) {
         return createAppointment(request, null);
@@ -49,12 +58,10 @@ public class AppointmentService {
         User owner = users.findAccountForUpdate(request.ownerId())
                 .filter(user -> !user.isArchived())
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Aktif araç sahibi bulunamadı."));
-        boolean mayConfirm = operator != null && (operator.role() == UserRole.ADMIN
-                || operator.role() == UserRole.STAFF && owner.getRole() == UserRole.USER);
-        if (operator != null && !operator.id().equals(owner.getId()) && !mayConfirm) {
+        if (operator != null && !canCreateFor(operator, owner)) {
             throw new ResponseStatusException(FORBIDDEN, "Bu hesap adına randevu oluşturamazsınız.");
         }
-        if (Boolean.TRUE.equals(request.confirmed()) && !mayConfirm) {
+        if (Boolean.TRUE.equals(request.confirmed()) && (operator == null || !canConfirmOnCreation(operator, owner))) {
             throw new ResponseStatusException(FORBIDDEN, "Bu talebi servis ekibi onaylamalıdır.");
         }
         Vehicle vehicle = vehicles.findByIdAndOwner_IdAndArchivedFalse(request.vehicleId(), owner.getId())
