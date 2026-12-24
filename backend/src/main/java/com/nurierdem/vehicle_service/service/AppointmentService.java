@@ -29,9 +29,12 @@ public class AppointmentService {
     private final AppointmentSlotRepository slots;
     private final VehicleRepository vehicles;
     private final UserRepository users;
+    private final ServiceRecordRepository serviceRecords;
 
     public AppointmentService(AppointmentRepository appointments, AppointmentSlotRepository slots,
-                              VehicleRepository vehicles, UserRepository users) {
+                              VehicleRepository vehicles, UserRepository users,
+                              ServiceRecordRepository serviceRecords) {
+        this.serviceRecords = serviceRecords;
         this.appointments = appointments;
         this.slots = slots;
         this.vehicles = vehicles;
@@ -188,6 +191,24 @@ public class AppointmentService {
             appointment.setStatus(next);
         }
         return toResponse(appointments.saveAndFlush(appointment));
+    }
+
+    @Transactional
+    public void deleteAppointment(Long id, UserInfo operator) {
+        appointments.lockSchedule();
+        Appointment appointment = findAppointment(id);
+        requireAccess(appointment, operator);
+        AppointmentStatus status = appointment.getStatus();
+        if (status == COMPLETED || serviceRecords.existsByAppointment_Id(id)) {
+            throw new ResponseStatusException(CONFLICT, "Servis kaydı bulunan veya tamamlanmış randevu silinemez.");
+        }
+        if (status == CONFIRMED || status == ARRIVED) {
+            throw new ResponseStatusException(CONFLICT, "Randevuyu silmeden önce iptal edin.");
+        }
+        if (status == NO_SHOW && operator.role() == UserRole.USER) {
+            throw new ResponseStatusException(FORBIDDEN, "Gelmeme kaydını yalnızca servis ekibi silebilir.");
+        }
+        appointments.delete(appointment);
     }
 
     private void requireAccess(Appointment appointment, UserInfo operator) {

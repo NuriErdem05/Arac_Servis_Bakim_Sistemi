@@ -1,4 +1,7 @@
-import { useVehicles } from '../hooks/useVehicles';
+import { useCallback } from 'react';
+import { useResource } from '../hooks/useResource';
+import { deleteVehicle, getStaffCatalogVehicle, getVehicle } from '../services/vehicleService';
+import DeleteAction from '../components/DeleteAction';
 import { formatNumber, formatPlate, fuelLabel } from '../utils/vehicle';
 import ActionButton from '../components/ActionButton';
 import AsyncState from '../components/AsyncState';
@@ -8,20 +11,31 @@ import MaintenancePlanPanel from '../components/MaintenancePlanPanel';
 import PageHeading from '../components/PageHeading';
 import { Facts } from '../components/Workspace';
 
-export default function VehicleDetailPage({ id, scope = 'owner', isStaff = false, preview = false, userId, onNotice }) {
+function VehicleDeleteAction({ vehicle, onDeleted }) {
+  return <DeleteAction label="Aracı sil" title="Araç silinsin mi?"
+    subject={formatPlate(vehicle.plate) + ' · ' + vehicle.brand + ' ' + vehicle.model}
+    description="Araç kalıcı olarak silinecek. Bağlı randevu veya servis kaydı varsa işlem gerçekleşmez."
+    remove={() => deleteVehicle(vehicle.id)} onDeleted={onDeleted} />;
+}
+
+export default function VehicleDetailPage({ id, scope = 'owner', isStaff = false, previewItem, userId, onNotice, onSaved }) {
   const service = scope === 'service';
   const basePath = service ? '/service/vehicles' : '/vehicles';
   const path = '#' + basePath + '/' + id;
-  const { data: vehicle, setData: setVehicle, loading, error, retry } = useVehicles(id);
+  const load = useCallback((signal) => {
+    if (isStaff) return previewItem ?? getStaffCatalogVehicle(id, signal);
+    return getVehicle(id, signal);
+  }, [id, isStaff, previewItem]);
+  const { data: vehicle, setData: setVehicle, loading, error, retry } = useResource(load);
   const backLabel = isStaff ? 'Araçlara dön' : service ? 'Servis araçlarına dön' : 'Araçlarıma dön';
-  const ownerName = vehicle?.owner?.fullName || 'Sahip bilgisi bulunmuyor';
+  const ownerName = vehicle?.owner?.fullName || vehicle?.ownerName || 'Sahip bilgisi bulunmuyor';
   const mileage = formatNumber(vehicle?.currentMileage) + ' km';
   const identity = vehicle && <div className="identity">
     <h2>{formatPlate(vehicle.plate)}</h2>
     <p>{vehicle.brand} {vehicle.model}{vehicle.modelYear && ' · ' + vehicle.modelYear}</p>
   </div>;
 
-  if (preview) return <section className="preview vehicle-preview" aria-label="Araç bilgileri">
+  if (previewItem) return <section className="preview vehicle-preview" aria-label="Araç bilgileri">
     {loading || error ? <AsyncState loading={loading} error={error} retry={retry} /> : vehicle && <>
       <div className="spread">Araç bilgileri<Icon name="car" /></div>
       {identity}
@@ -54,7 +68,8 @@ export default function VehicleDetailPage({ id, scope = 'owner', isStaff = false
           <h2>Kayıt bilgileri</h2>
           <Facts rows={[
             ['Araç sahibi', ownerName],
-            ['Ruhsat belge seri numarası', vehicle.registrationNumber || 'Belirtilmedi'],
+            ...(!isStaff || vehicle.registrationNumber
+              ? [['Ruhsat belge seri numarası', vehicle.registrationNumber || 'Belirtilmedi']] : []),
             ...(!isStaff ? technical : []),
           ]} />
         </div>
@@ -63,10 +78,13 @@ export default function VehicleDetailPage({ id, scope = 'owner', isStaff = false
           <Facts rows={technical} />
         </div> : <MaintenancePlanPanel key={vehicle.currentMileage} vehicleId={id} scope={scope} />}
       </div>
-      {(!isStaff || vehicle.canViewHistory) && <div className="button-row inline-actions">
+      <div className="button-row inline-actions">
         {!isStaff && <ActionButton tone="primary" icon="edit" href={path + '/edit'}>Bilgileri düzenle</ActionButton>}
-        <ActionButton icon="clock" href={path + '/history'}>{service ? 'Bakım ve onarım geçmişi' : 'Servis kayıtlarını gör'}</ActionButton>
-      </div>}
+        {(!isStaff || vehicle.canViewHistory) && <ActionButton icon="clock" href={path + '/history'}>
+          {service ? 'Bakım ve onarım geçmişi' : 'Servis kayıtlarını gör'}
+        </ActionButton>}
+        <VehicleDeleteAction vehicle={vehicle} onDeleted={() => onSaved('Araç silindi.', basePath)} />
+      </div>
     </>}
   </section>;
 }

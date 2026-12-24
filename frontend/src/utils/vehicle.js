@@ -86,7 +86,7 @@ export function filterVehicles(vehicles, search, brand, sort) {
     normalizePlate(vehicle.plate).includes(query) && (!brand || vehicle.brand === brand));
   return result.sort((a, b) => {
     if (sort === 'plate') return String(a.plate).localeCompare(String(b.plate), 'tr');
-    if (sort === 'mileage') return Number(a.currentMileage ?? 0) - Number(b.currentMileage ?? 0);
+    if (sort === 'mileage') return (a.currentMileage ?? Number.MAX_SAFE_INTEGER) - (b.currentMileage ?? Number.MAX_SAFE_INTEGER);
     return Number(b.id) - Number(a.id);
   });
 }

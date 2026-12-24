@@ -1,5 +1,6 @@
 package com.nurierdem.vehicle_service.repository;
 
+import com.nurierdem.vehicle_service.dto.VehicleCatalogItem;
 import com.nurierdem.vehicle_service.entity.Vehicle;
 import com.nurierdem.vehicle_service.enums.AppointmentStatus;
 import jakarta.persistence.LockModeType;
@@ -26,6 +27,14 @@ public interface VehicleRepository extends JpaRepository<Vehicle,Long> {
                 )
             )
             """;
+
+    @Query("select new com.nurierdem.vehicle_service.dto.VehicleCatalogItem("
+            + "v.id, v.plate, v.brand, v.model, v.modelYear, "
+            + "case when v.owner.id = :staffId then true else false end, "
+            + "case when " + STAFF_SCOPE + " then true else false end, v.currentMileage, v.owner.fullName, v.fuelType) "
+            + "from Vehicle v where v.archived = false order by v.id desc")
+    List<VehicleCatalogItem> findStaffCatalog(@Param("staffId") Long staffId,
+                                             @Param("statuses") List<AppointmentStatus> statuses);
 
     @Query("select v from Vehicle v join fetch v.owner where " + STAFF_SCOPE + " order by v.id desc")
     List<Vehicle> findVisibleToStaff(@Param("staffId") Long staffId,

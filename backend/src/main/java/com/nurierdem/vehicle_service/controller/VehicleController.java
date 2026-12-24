@@ -5,6 +5,7 @@ import com.nurierdem.vehicle_service.dto.MaintenancePlanResponse;
 import com.nurierdem.vehicle_service.dto.UpdateMileageRequest;
 import com.nurierdem.vehicle_service.dto.UpdateVehicleRequest;
 import com.nurierdem.vehicle_service.dto.VehicleOwnerResponse;
+import com.nurierdem.vehicle_service.dto.VehicleCatalogItem;
 import com.nurierdem.vehicle_service.dto.VehicleResponse;
 import com.nurierdem.vehicle_service.security.AccountAccess;
 import com.nurierdem.vehicle_service.service.VehicleService;
@@ -60,6 +61,16 @@ public class VehicleController {
         };
     }
 
+    @GetMapping("/service/catalog")
+    public List<VehicleCatalogItem> getStaffCatalog() {
+        return vehicleService.getStaffCatalog(access.current().user().id());
+    }
+
+    @GetMapping("/service/catalog/{id:[0-9]+}")
+    public VehicleResponse getStaffCatalogVehicle(@PathVariable("id") Long id) {
+        return vehicleService.getStaffCatalogVehicle(id, access.current().user().id());
+    }
+
     @GetMapping("/owners")
     public ResponseEntity<List<VehicleOwnerResponse>> getVehicleOwners() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
@@ -99,5 +110,11 @@ public class VehicleController {
     public VehicleResponse updateVehicle(@PathVariable("id") Long id, @RequestParam("ownerId") Long ownerId, @Valid @RequestBody UpdateVehicleRequest request){
         access.requireSelf(ownerId);
         return vehicleService.updateVehicle(id,ownerId,request);
+    }
+
+    @DeleteMapping("/{id:[0-9]+}")
+    public ResponseEntity<Void> deleteVehicle(@PathVariable("id") Long id) {
+        vehicleService.deleteVehicle(id, access.current().user());
+        return ResponseEntity.noContent().build();
     }
 }

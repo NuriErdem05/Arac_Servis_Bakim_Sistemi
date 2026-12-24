@@ -120,4 +120,10 @@ public class AppointmentController {
     ) {
         return appointmentService.updateStatus(id, request, access.current().user());
     }
+
+    @DeleteMapping("/{id:[0-9]+}")
+    public ResponseEntity<Void> deleteAppointment(@PathVariable("id") Long id) {
+        appointmentService.deleteAppointment(id, access.current().user());
+        return ResponseEntity.noContent().build();
+    }
 }

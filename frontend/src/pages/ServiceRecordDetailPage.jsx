@@ -6,16 +6,25 @@ import PageHeading from '../components/PageHeading';
 import { Facts } from '../components/Workspace';
 import { useResource } from '../hooks/useResource';
 import { useRecordAppointment } from '../hooks/useRecordAppointment';
-import { getServiceRecord } from '../services/serviceRecordService';
+import DeleteAction from '../components/DeleteAction';
+import { deleteServiceRecord, getServiceRecord } from '../services/serviceRecordService';
 import { formatMoney, serviceRecordLabel } from '../utils/service';
 import { displayDay } from '../utils/appointment';
 import { formatNumber, formatPlate } from '../utils/vehicle';
 
-function EditRecord({ id }) {
-  return <ActionButton tone="primary" icon="edit" href={'#/service-records/' + id + '/edit'}>Kaydı düzenle</ActionButton>;
+function RecordActions({ item, onDeleted }) {
+  const message = item.appointmentId
+    ? 'Kaydı silerseniz bağlı randevu yeniden açılır. Bakım planı ve kilometre güncellenir. Silme işlemi geri alınamaz.'
+    : 'Servis kaydı kalıcı olarak silinecek. Bakım planı ve kilometre kalan bilgilere göre güncellenecek.';
+  return <>
+    <ActionButton tone="primary" icon="edit" href={'#/service-records/' + item.id + '/edit'}>Kaydı düzenle</ActionButton>
+    <DeleteAction label="Kaydı sil" title="Servis kaydı silinsin mi?"
+      subject={[formatPlate(item.plate), displayDay(item.serviceDate), serviceRecordLabel(item)].join(' · ')}
+      description={message} remove={() => deleteServiceRecord(item.id)} onDeleted={onDeleted} />
+  </>;
 }
 
-export function RecordDetails({ item, preview = false, readOnly = false }) {
+export function RecordDetails({ item, preview = false, readOnly = false, onDeleted }) {
   const appointment = useRecordAppointment(item);
   const path = '#/service-records/' + item.id;
   const title = <div className="identity">
@@ -40,7 +49,9 @@ export function RecordDetails({ item, preview = false, readOnly = false }) {
         <a className="record-link" href={path}>Kaydın ayrıntılarını gör <Icon name="next" size={14} /></a>}
       <span>İşlem tarihi · <time dateTime={item.serviceDate}>{displayDay(item.serviceDate)}</time></span></div>
     {title}{facts}{notes}
-    <div className="preview-footer spread">{total}{!readOnly && <EditRecord id={item.id} />}</div>
+    <div className="preview-footer spread">{total}
+      {!readOnly && <div className="button-row"><RecordActions item={item} onDeleted={onDeleted} /></div>}
+    </div>
   </section>;
   return <>
     <div className="spread headline">{title}{total}</div>
@@ -48,12 +59,13 @@ export function RecordDetails({ item, preview = false, readOnly = false }) {
   </>;
 }
 
-export default function ServiceRecordDetailPage({ id }) {
+export default function ServiceRecordDetailPage({ id, onSaved }) {
   const loader = useCallback((signal) => getServiceRecord(id, signal), [id]);
   const { data, loading, error, retry } = useResource(loader);
   return <section className="page-content">
     <a className="back-link" href="#/service-records"><Icon name="back" size={17} />Servis kayıtlarına dön</a>
-    <PageHeading title="Servis kaydı detayı">{data && !error && !loading && <EditRecord id={id} />}</PageHeading>
+    <PageHeading title="Servis kaydı detayı">{data && !error && !loading && <RecordActions item={data}
+      onDeleted={() => onSaved('Servis kaydı silindi.', '/service-records')} />}</PageHeading>
     {loading || error ? <AsyncState loading={loading} error={error} retry={retry} /> : data && <RecordDetails item={data} />}
   </section>;
 }

@@ -3,6 +3,7 @@ package com.nurierdem.vehicle_service.service;
 import com.nurierdem.vehicle_service.dto.AuthResponse.UserInfo;
 import com.nurierdem.vehicle_service.dto.CreateVehicleRequest;
 import com.nurierdem.vehicle_service.dto.VehicleOwnerResponse;
+import com.nurierdem.vehicle_service.dto.VehicleCatalogItem;
 import com.nurierdem.vehicle_service.dto.VehicleResponse;
 import com.nurierdem.vehicle_service.entity.User;
 import com.nurierdem.vehicle_service.entity.Vehicle;
@@ -106,6 +107,26 @@ public class VehicleService {
         };
     }
 
+    @Transactional(readOnly = true)
+    public List<VehicleCatalogItem> getStaffCatalog(Long staffId) {
+        return vehicleRepository.findStaffCatalog(staffId, STAFF_ASSIGNMENT_STATUSES);
+    }
+
+    @Transactional(readOnly = true)
+    public VehicleResponse getStaffCatalogVehicle(Long id, Long staffId) {
+        Vehicle vehicle = findServiceVehicle(id);
+        boolean history = canViewStaffHistory(vehicle, staffId);
+        User registeredBy = vehicle.getRegisteredByStaff();
+        if (history || registeredBy != null && registeredBy.getId().equals(staffId)) {
+            return toDetailResponse(vehicle, history);
+        }
+        return new VehicleResponse(vehicle.getId(), null, vehicle.getPlate(), vehicle.getBrand(),
+                vehicle.getModel(), vehicle.getModelYear(), vehicle.getFuelType(), vehicle.getEngineInfo(),
+                vehicle.getCurrentMileage(), latestReadingDate(vehicle),
+                new VehicleResponse.Owner(vehicle.getOwner().getFullName(), null),
+                null, false, null);
+    }
+
     private List<VehicleResponse> serviceList(List<Vehicle> vehicles, UserInfo operator) {
         return vehicles.stream().map(vehicle -> toResponse(vehicle, null, null, null,
                 AppointmentService.canCreateFor(operator, vehicle.getOwner()), null)).toList();
@@ -187,6 +208,21 @@ public class VehicleService {
     public VehicleResponse updateVehicle(Long id, Long ownerId, UpdateVehicleRequest request){
         Vehicle vehicle = findActiveVehicleForUpdate(id, ownerId);
         return applyUpdate(vehicle, request);
+    }
+
+    @Transactional
+    public void deleteVehicle(Long id, UserInfo operator) {
+        requirePositiveVehicleId(id);
+        appointments.lockSchedule();
+        Vehicle vehicle = switch (operator.role()) {
+            case ADMIN, STAFF -> findServiceVehicleForUpdate(id);
+            case USER -> findActiveVehicleForUpdate(id, operator.id());
+        };
+        if (serviceRecords.existsByVehicle_Id(id) || appointments.existsByVehicle_Id(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Araca bağlı randevu veya servis kaydı var. Geçmişi korumak için araç silinemiyor.");
+        }
+        vehicleRepository.delete(vehicle);
     }
 
     @Transactional

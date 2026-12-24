@@ -29,3 +29,8 @@ export function createServiceRecord(body, isStaff) {
   const path = isStaff ? '/service-records' : '/service-records/service';
   return apiRequest(path, { method: 'POST', body });
 }
+
+export function deleteServiceRecord(id) {
+  if (!positiveId(id)) throw new Error('Geçersiz servis kaydı numarası.');
+  return apiRequest('/service-records/service/' + Number(id), { method: 'DELETE' });
+}

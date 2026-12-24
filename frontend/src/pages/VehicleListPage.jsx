@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useResource } from '../hooks/useResource';
 import { getAssignedVehicleIds } from '../services/appointmentService';
-import { useVehicles } from '../hooks/useVehicles';
+import { getStaffCatalog, getVehicles } from '../services/vehicleService';
 import { filterVehicles, formatNumber, formatPlate } from '../utils/vehicle';
 import { ListRow, SearchBox, Tabs } from '../components/Workspace';
 import AsyncState from '../components/AsyncState';
@@ -29,17 +29,17 @@ function VehiclePanes({ rows, scope, isStaff, empty }) {
       {rows.map((item) => <ListRow key={item.id} active={selected === item} onClick={() => setId(item.id)}>
         <span className="row-title"><strong>{formatPlate(item.plate)}</strong>
           <small>{item.brand} {item.model}{item.modelYear && ' · ' + item.modelYear}</small></span>
-        <small>{formatNumber(item.currentMileage)} km</small>
+        {item.currentMileage != null && <small>{formatNumber(item.currentMileage)} km</small>}
       </ListRow>)}
     </div>
-    <VehicleDetailPage key={selected.id} scope={scope} id={selected.id} isStaff={isStaff} preview />
+    <VehicleDetailPage key={selected.id} scope={scope} id={selected.id} isStaff={isStaff} previewItem={selected} />
   </div>;
 }
 
 export default function VehicleListPage({ scope = 'owner', user }) {
   const service = scope === 'service';
   const isStaff = user.role === 'STAFF';
-  const { data, loading, error, retry } = useVehicles();
+  const { data, loading, error, retry } = useResource(isStaff ? getStaffCatalog : getVehicles);
   const [search, setSearch] = useState('');
   const [brand, setBrand] = useState('');
   const [sort, setSort] = useState('newest');
@@ -47,7 +47,7 @@ export default function VehicleListPage({ scope = 'owner', user }) {
   const vehicles = data || [];
   const title = isStaff ? 'Araçlar' : service ? 'Servis araçları' : 'Araçlarım';
   const rows = filterVehicles(vehicles, search, brand, sort)
-    .filter((item) => view !== 'own' || item.ownerId === user.id);
+    .filter((item) => view !== 'own' || item.own);
   const brands = [...new Set(vehicles.map((item) => item.brand))].sort((a, b) => a.localeCompare(b, 'tr'));
   const empty = <div className="empty-state">
     <h2>{!vehicles.length ? 'Kayıtlı araç bulunmuyor'

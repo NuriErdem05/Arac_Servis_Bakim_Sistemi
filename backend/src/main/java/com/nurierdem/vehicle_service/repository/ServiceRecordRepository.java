@@ -30,6 +30,8 @@ public interface ServiceRecordRepository extends JpaRepository<ServiceRecord, Lo
             """)
     Optional<LocalDate> latestMileageDate(@Param("vehicleId") Long vehicleId, @Param("mileage") int mileage);
 
+    boolean existsByVehicle_Id(Long vehicleId);
+
     boolean existsByAppointment_Id(Long appointmentId);
 
     List<ServiceRecord> findAllByPerformedBy_IdOrderByServiceDateDescIdDesc(Long staffId);

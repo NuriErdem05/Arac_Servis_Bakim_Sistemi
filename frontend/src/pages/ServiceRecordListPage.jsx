@@ -10,7 +10,7 @@ import { ListRow, SearchBox } from '../components/Workspace';
 import ActionButton from '../components/ActionButton';
 import { RecordDetails } from './ServiceRecordDetailPage';
 
-export default function ServiceRecordListPage() {
+export default function ServiceRecordListPage({ onNotice }) {
   const { data, loading, error, retry } = useResource(getServiceRecords);
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
@@ -39,7 +39,11 @@ export default function ServiceRecordListPage() {
             <small>{displayDay(item.serviceDate, 'medium')}</small>
           </ListRow>)}
         </div>
-        <RecordDetails item={selected} preview />
+        <RecordDetails key={selected.id} item={selected} preview onDeleted={() => {
+          setId(null);
+          onNotice('Servis kaydı silindi.');
+          retry();
+        }} />
       </div> : <div className="empty-state"><h2>Servis kaydı bulunmuyor</h2>
         {!!data?.length && <ActionButton icon="refresh" onClick={() => { setSearch(''); setType(''); }}>Filtreleri temizle</ActionButton>}
       </div>}

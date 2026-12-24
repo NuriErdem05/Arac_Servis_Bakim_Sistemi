@@ -55,6 +55,8 @@ public interface AppointmentRepository
             """, nativeQuery = true)
     boolean staffBusy(Long staffId, LocalDateTime startTime, LocalDateTime endTime, Long excludedId);
 
+    boolean existsByVehicle_Id(Long vehicleId);
+
     boolean existsByVehicle_IdAndStatus(Long vehicleId, AppointmentStatus status);
 
     boolean existsByVehicle_IdAndAssignedStaff_IdAndStatusIn(

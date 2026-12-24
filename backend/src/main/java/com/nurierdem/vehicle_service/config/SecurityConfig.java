@@ -41,6 +41,10 @@ public class SecurityConfig {
                                 "/api/vehicles/service/lookup", "/api/vehicles/service/{id:[0-9]+}",
                                 "/api/vehicles/service/{id:[0-9]+}/", "/api/appointments/service/**")
                                 .hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers(HttpMethod.GET, "/api/vehicles/service/catalog",
+                                "/api/vehicles/service/catalog/{id:[0-9]+}").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.DELETE, "/api/vehicles/{id:[0-9]+}", "/api/appointments/{id:[0-9]+}")
+                                .hasAnyRole("ADMIN", "STAFF", "USER")
                         .requestMatchers(HttpMethod.PUT, "/api/appointments/{id}/staff").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers(HttpMethod.PUT, "/api/appointments/{id}/status",
                                 "/api/appointments/{id}/time").hasAnyRole("ADMIN", "STAFF", "USER")

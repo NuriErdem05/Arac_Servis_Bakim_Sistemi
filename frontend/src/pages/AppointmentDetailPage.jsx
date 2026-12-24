@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { assignStaff, getAppointment, getAssignableStaff, rescheduleAppointment, updateStatus } from '../services/appointmentService';
+import { assignStaff, deleteAppointment, getAppointment, getAssignableStaff, rescheduleAppointment, updateStatus } from '../services/appointmentService';
 import { getAvailableSlots } from '../services/calendarService';
 import { useResource } from '../hooks/useResource';
 import { staffOptions } from '../utils/account';
@@ -43,7 +43,7 @@ function RescheduleForm({ item, onSaved }) {
     onSave={save} submitLabel="Yeni saati kaydet" />;
 }
 
-export default function AppointmentDetailPage({ id, user }) {
+export default function AppointmentDetailPage({ id, user, onSaved }) {
   const loader = useCallback((signal) => getAppointment(id, user, signal), [id, user]);
   const { data: item, loading, error, retry } = useResource(loader);
   const [conflict, setConflict] = useState('');
@@ -54,18 +54,20 @@ export default function AppointmentDetailPage({ id, user }) {
     {conflict && <div className="form-error" role="alert">{conflict}</div>}
     {notice && <div className="success-notice" role="status">{notice}</div>}
     {loading || error ? <AsyncState loading={loading} error={error} retry={retry} /> :
-      item && <AppointmentPanel item={item} user={user} retry={retry} onSaved={(message) => { setConflict(''); setNotice(message); }}
+      item && <AppointmentPanel item={item} user={user} retry={retry} onDeleted={(message) => onSaved(message, '/appointments')}
+        onSaved={(message) => { setConflict(''); setNotice(message); }}
         onConflict={(message) => { setNotice(''); setConflict(message); }} standalone />}
   </section>;
 }
 
-export function AppointmentPanel({ item, user, onSaved, retry, onConflict, standalone = false }) {
+export function AppointmentPanel({ item, user, onSaved, onDeleted, retry, onConflict, standalone = false }) {
   const id = item.id;
   const isStaff = user.role === 'STAFF';
   const manages = user.role !== 'USER';
   const [staffId, setStaffId] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelStatus, setCancelStatus] = useState('CANCELLED');
   const [changingStaff, setChangingStaff] = useState(false);
@@ -73,6 +75,7 @@ export function AppointmentPanel({ item, user, onSaved, retry, onConflict, stand
   const inFlight = useRef(false);
   const status = item?.status;
   const active = ['PENDING', 'CONFIRMED', 'EXPIRED'].includes(status);
+  const canDelete = ['PENDING', 'EXPIRED', 'CANCELLED'].includes(status) && (manages || !item.noShow);
   const canViewRecord = user.role === 'USER' && status === 'COMPLETED';
   const assignedToMe = item?.assignedStaffId === user.id;
   const canAssign = manages && status === 'CONFIRMED' && (user.role === 'ADMIN' || !item.assignedStaffId);
@@ -97,13 +100,13 @@ export function AppointmentPanel({ item, user, onSaved, retry, onConflict, stand
     staff.retry();
   }
 
-  async function mutate(operation, success) {
+  async function mutate(operation, success, after = saved) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setFailure('');
     try {
-      saved(success, await operation());
+      after(success, await operation());
     } catch (reason) {
       setFailure(reason.message || 'İşlem tamamlanamadı.');
       if (reason.status === 409) {
@@ -135,7 +138,7 @@ export function AppointmentPanel({ item, user, onSaved, retry, onConflict, stand
         <h3>{displayDay(item.appointmentDateTime, 'full')}</h3><strong>{time}</strong></div>}
       {facts.length > 0 && <Facts rows={facts} />}
       {failure && <div className="form-error" role="alert">{failure}</div>}
-      {(canApprove || canSaveRecord || canViewRecord || canReschedule || canAssign || canCancel) &&
+      {(canApprove || canSaveRecord || canViewRecord || canReschedule || canAssign || canCancel || canDelete) &&
         <div className="button-row inline-actions">
           {canViewRecord && <ActionButton tone="primary" icon="eye"
             href={`#/vehicles/${item.vehicleId}/history?appointmentId=${id}`}>Servis kaydını gör</ActionButton>}
@@ -145,13 +148,15 @@ export function AppointmentPanel({ item, user, onSaved, retry, onConflict, stand
             href={recordCreateHref(item.vehicleId, item.id)}>Servis kaydı oluştur</ActionButton>}
           {canReschedule && <ActionButton icon={rescheduling ? 'close' : 'clock'} disabled={busy} aria-expanded={rescheduling}
             onClick={() => { setChangingStaff(false); setRescheduling(!rescheduling); }}>{rescheduling ? 'Saat seçimini kapat' : 'Saati değiştir'}</ActionButton>}
-          {(canAssign || canCancel) && <MoreActions disabled={busy}>
+          {(canAssign || canCancel || canDelete) && <MoreActions disabled={busy}>
             {canAssign && <ActionButton icon="users" aria-expanded={showAssignment}
               onClick={() => { setRescheduling(false); setChangingStaff(!changingStaff); }}>
               {showAssignment ? 'Atamayı kapat' : item.assignedStaffId ? 'Personeli değiştir' : 'Personel ata'}
             </ActionButton>}
             {canCancel && <ActionButton tone="danger" icon="close"
               onClick={() => { setCancelStatus('CANCELLED'); setConfirmCancel(true); }}>Randevuyu iptal et</ActionButton>}
+            {canDelete && <ActionButton tone="danger" icon="trash"
+              onClick={() => setConfirmDelete(true)}>Randevuyu sil</ActionButton>}
           </MoreActions>}
         </div>}
       {canReschedule && rescheduling && <section className="inline-editor"><h2>Geliş saatini değiştir</h2>
@@ -179,9 +184,17 @@ export function AppointmentPanel({ item, user, onSaved, retry, onConflict, stand
             </form>}
       </section>}
     </div>
+    {confirmDelete && <ConfirmDialog destructive title="Randevu silinsin mi?"
+      subject={[formatPlate(item.plate), displayDay(item.appointmentDateTime), time].join(' · ')}
+      description="Randevu geçmişten kalıcı olarak silinecek. Bu işlem geri alınamaz."
+      confirmLabel="Randevuyu sil" onCancel={() => setConfirmDelete(false)}
+      onConfirm={() => {
+        setConfirmDelete(false);
+        void mutate(() => deleteAppointment(id), 'Randevu silindi.', onDeleted);
+      }} />}
     {confirmCancel && <ConfirmDialog
       title="Randevu iptal edilsin mi?"
-      description="Bu işlem randevuyu kapatır."
+      description="Randevu iptal edilir ve geçmişte görünmeye devam eder."
       confirmLabel="Randevuyu iptal et"
       destructive onCancel={() => setConfirmCancel(false)}
       onConfirm={() => {

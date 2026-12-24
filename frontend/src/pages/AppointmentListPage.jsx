@@ -69,6 +69,12 @@ export default function AppointmentListPage({ user }) {
           </ListRow>)}
         </div>
         <AppointmentPanel key={selected.id} item={selected} user={user} retry={retry} onSaved={saved}
+          onDeleted={(message) => {
+            setDay(date);
+            setSelectedId(null);
+            saved(message);
+            retry();
+          }}
           onConflict={(message) => { setNotice(''); setConflict(message); }} />
       </div> : <div className="empty-state"><h2>Randevu bulunmuyor</h2>
         {entries.length > 0 && <ActionButton icon="refresh" onClick={() => { setStatus(''); setSearch(''); setDay(''); }}>Tüm randevuları göster</ActionButton>}

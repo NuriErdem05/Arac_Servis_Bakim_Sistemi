@@ -73,4 +73,10 @@ public class ServiceRecordController {
         access.requireSelf(staffId);
         return serviceRecordService.getStaffHistory(vehicleId, staffId);
     }
+
+    @DeleteMapping("/service-records/service/{id:[0-9]+}")
+    public ResponseEntity<Void> deleteRecord(@PathVariable("id") Long id) {
+        serviceRecordService.deleteRecord(id, access.current().user());
+        return ResponseEntity.noContent().build();
+    }
 }

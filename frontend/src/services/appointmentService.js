@@ -46,3 +46,8 @@ export function updateStatus(id, status, staffId) {
 export function rescheduleAppointment(id, appointmentDateTime) {
   return apiRequest(`/appointments/${Number(id)}/time`, { method: 'PUT', body: { appointmentDateTime } });
 }
+
+export function deleteAppointment(id) {
+  if (!positiveId(id)) throw new Error('Geçersiz randevu numarası.');
+  return apiRequest('/appointments/' + Number(id), { method: 'DELETE' });
+}

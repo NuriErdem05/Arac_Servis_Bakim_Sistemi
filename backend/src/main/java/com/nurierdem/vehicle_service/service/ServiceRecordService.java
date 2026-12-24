@@ -105,6 +105,36 @@ public class ServiceRecordService {
         return toResponse(serviceRecordRepository.saveAndFlush(record));
     }
 
+    @Transactional
+    public void deleteRecord(Long id, UserInfo operator) {
+        appointmentRepository.lockSchedule();
+        ServiceRecord record = findRecord(id, operator);
+        Long vehicleId = record.getVehicle().getId();
+        Vehicle vehicle = vehicleRepository.findActiveByIdForUpdate(vehicleId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aktif araç bulunamadı."));
+        Appointment appointment = record.getAppointment();
+        if (appointment != null) {
+            if (appointment.getStatus() != AppointmentStatus.COMPLETED
+                    || !appointment.getVehicle().getId().equals(vehicleId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Bağlı randevunun bilgileri servis kaydıyla uyuşmuyor.");
+            }
+            if (appointment.getArrivedAt() != null
+                    && appointmentRepository.existsByVehicle_IdAndStatus(vehicleId, AppointmentStatus.ARRIVED)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Araç için başka bir servis kabulü açık.");
+            }
+            if (appointment.getAssignedStaff() != null && appointment.getAssignedStaff().isArchived()) {
+                appointment.setAssignedStaff(null);
+            }
+            appointment.setStatus(appointment.getArrivedAt() == null
+                    ? AppointmentStatus.CONFIRMED : AppointmentStatus.ARRIVED);
+        }
+        int remainingMileage = serviceRecordRepository.maxMileage(vehicleId, id);
+        Integer reported = vehicle.getReportedMileage();
+        int baseline = reported == null ? vehicle.getCurrentMileage() : reported;
+        vehicle.setCurrentMileage(Math.max(baseline, remainingMileage));
+        serviceRecordRepository.delete(record);
+    }
+
     private void applyDetails(ServiceRecord record, CreateServiceRecordRequest request) {
         record.setServiceType(request.serviceType());
         record.setPeriodicMaintenance(Boolean.TRUE.equals(request.periodicMaintenance()));
